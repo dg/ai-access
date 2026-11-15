@@ -176,8 +176,6 @@ final class ChatResponse implements Chat\Response
 					$this->parts[] = new Chat\TextPart($part['text'], self::Provider, $part);
 				}
 			}
-		} elseif (is_string($data['candidates'][0]['text'] ?? null)) {
-			$textParts[] = $data['candidates'][0]['text'];
 		}
 
 		// joined with nothing: Gemini text parts are slices of one continuous answer

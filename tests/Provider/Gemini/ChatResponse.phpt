@@ -53,23 +53,6 @@ test('ChatResponse parses multipart text response', function () {
 });
 
 
-test('ChatResponse handles fallback response format', function () {
-	// Some response formats might be simpler
-	$responseText = 'Simpler response format';
-	$rawResponse = [
-		'candidates' => [
-			[
-				'text' => $responseText,
-				'finishReason' => 'STOP',
-			],
-		],
-	];
-
-	$response = new ChatResponse($rawResponse);
-	Assert::same($responseText, $response->getText());
-});
-
-
 test('ChatResponse handles finish reasons correctly', function () {
 	$testCases = [
 		['finishReason' => 'STOP', 'expected' => FinishReason::Complete],
