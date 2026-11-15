@@ -18,11 +18,6 @@ test('ChatResponse parses standard text response', function () {
 				'finish_reason' => 'stop',
 			],
 		],
-		'usage' => [
-			'input_tokens' => 10,
-			'output_tokens' => 5,
-			'total_tokens' => 15,
-		],
 	];
 
 	$response = new ChatResponse($rawResponse);

@@ -1,19 +1,10 @@
 <?php declare(strict_types=1);
 
-use AIAccess\Provider\Claude\{Batch, BatchResponse, Client};
+use AIAccess\Provider\Claude\{BatchResponse, Client};
 use Tester\Assert;
 use Tests\Support\FakeHttpClient;
 
 require __DIR__ . '/../../bootstrap.php';
-
-
-test('createBatch hands the default models over to the batch', function () {
-	$batch = (new Client('key', chatModel: 'model-from-the-client'))->createBatch();
-
-	Assert::type(Batch::class, $batch);
-	// the batch asks for no model of its own, because the client already carries one
-	Assert::type(AIAccess\Provider\Claude\Chat::class, $batch->addChat('id'));
-});
 
 
 test('listBatches follows the pages on its own', function () {

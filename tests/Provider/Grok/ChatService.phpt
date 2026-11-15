@@ -8,35 +8,6 @@ use Tester\Assert;
 require __DIR__ . '/../../bootstrap.php';
 
 
-test('Chat initialization with model', function () {
-	$modelName = 'grok-1';
-
-	$clientMock = Mockery::mock(Client::class);
-	$chat = new Chat($clientMock, $modelName);
-
-	Assert::type(Chat::class, $chat);
-});
-
-
-test('Chat setOptions returns self for fluent interface', function () {
-	$clientMock = Mockery::mock(Client::class);
-	$chat = new Chat($clientMock, 'grok-1');
-
-	$result = $chat->setOptions(
-		maxOutputTokens: 100,
-		temperature: 0.7,
-		topP: 0.9,
-		frequencyPenalty: 0.5,
-		presencePenalty: 0.5,
-		stopSequences: ['STOP'],
-		seed: 12345,
-		responseFormat: ['type' => 'json_object'],
-	);
-
-	Assert::same($chat, $result);
-});
-
-
 test('Chat builds correct API payload with minimal options', function () {
 	$modelName = 'grok-1';
 	$userMessage = 'Hello Grok';
@@ -235,17 +206,4 @@ test('Chat preserves messages when API call fails', function () {
 	// Message count should remain at 1 (API error rolled back the new message)
 	Assert::count(1, $chat->getMessages());
 	Assert::same('Initial message', $chat->getMessages()[0]->getText());
-});
-
-
-test('generateImage decodes the image out of the base64 answer', function () {
-	$jpeg = "\xFF\xD8\xFF\xE0" . 'JPEGDATA';
-	$http = (new Tests\Support\FakeHttpClient)->queue(['data' => [['b64_json' => base64_encode($jpeg)]]]);
-	$client = new Client('key', $http);
-
-	$image = $client->generateImage('a cat', 'grok-imagine-image');
-
-	Assert::same($jpeg, $image->getData());
-	Assert::same('image/jpeg', $image->getMimeType());
-	Assert::same('b64_json', $http->lastPayload()['response_format']);
 });

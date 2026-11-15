@@ -8,33 +8,6 @@ use Tester\Assert;
 require __DIR__ . '/../../bootstrap.php';
 
 
-test('Chat initialization with model', function () {
-	$modelName = 'claude-3-sonnet-20240229';
-
-	$clientMock = Mockery::mock(Client::class);
-	$chat = new Chat($clientMock, $modelName);
-
-	// This is mostly a smoke test since model is private property
-	Assert::type(Chat::class, $chat);
-});
-
-
-test('Chat setOptions returns self for fluent interface', function () {
-	$clientMock = Mockery::mock(Client::class);
-	$chat = new Chat($clientMock, 'claude-3-opus-20240229');
-
-	$result = $chat->setOptions(
-		maxOutputTokens: 100,
-		stopSequences: ['STOP'],
-		temperature: 0.7,
-		topK: 10,
-		topP: 0.9,
-	);
-
-	Assert::same($chat, $result);
-});
-
-
 test('Chat builds correct API payload with minimal options', function () {
 	$modelName = 'claude-3-sonnet-20240229';
 	$userMessage = 'Hello Claude';

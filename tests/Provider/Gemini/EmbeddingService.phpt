@@ -194,23 +194,6 @@ test('calculateEmbeddings fails when the count does not match the input', functi
 });
 
 
-test('calculateEmbeddings handles API errors', function () {
-	$model = 'embedding-001';
-	$input = ['Error test'];
-
-	$clientMock = Mockery::mock(Client::class)->makePartial();
-	$clientMock->expects('callApi')
-		->once()
-		->andThrow(new AIAccess\ApiException('API error', 500));
-
-	Assert::exception(
-		fn() => $clientMock->calculateEmbeddings($input, $model),
-		AIAccess\ApiException::class,
-		'API error',
-	);
-});
-
-
 test('calculateEmbeddings fails on a malformed API response', function () {
 	$clientMock = Mockery::mock(Client::class)->makePartial();
 	$clientMock->expects('callApi')

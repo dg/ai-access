@@ -41,6 +41,9 @@ test('POST request with JSON data', function () {
 
 	Assert::same(201, $response->getStatusCode());
 	Assert::same(['id' => 123, 'name' => 'Test'], $response->getData());
+	Assert::same('POST', CurlMocker::$options[CURLOPT_CUSTOMREQUEST]);
+	Assert::same('{"name":"Test","description":"Test description"}', CurlMocker::$options[CURLOPT_POSTFIELDS]);
+	Assert::contains('content-type: application/json', CurlMocker::$options[CURLOPT_HTTPHEADER]);
 });
 
 
@@ -65,6 +68,15 @@ test('FormData upload handling', function () {
 
 	Assert::same(200, $response->getStatusCode());
 	Assert::same(['uploaded' => true, 'file_size' => 17], $response->getData());
+
+	$fields = CurlMocker::$options[CURLOPT_POSTFIELDS];
+	Assert::same('Test file upload', $fields['description']);
+	Assert::type(CURLFile::class, $fields['file']);
+	Assert::same($tempFile, $fields['file']->getFilename());
+	Assert::same('upload-test.txt', $fields['file']->getPostFilename());
+	Assert::type(CURLStringFile::class, $fields['inline_content']);
+	Assert::same('Inline content', $fields['inline_content']->data);
+	Assert::same('content.txt', $fields['inline_content']->postname);
 
 	unlink($tempFile);
 });
@@ -224,8 +236,11 @@ test('Custom options and proxy setting', function () {
 		proxy: 'http://proxy.example.com:8080',
 	);
 
-	$response = $client->fetch('https://api.example.com/data');
-	Assert::same(200, $response->getStatusCode());
+	$client->fetch('https://api.example.com/data');
+
+	Assert::same(5, CurlMocker::$options[CURLOPT_CONNECTTIMEOUT]);
+	Assert::same(30, CurlMocker::$options[CURLOPT_TIMEOUT]);
+	Assert::same('http://proxy.example.com:8080', CurlMocker::$options[CURLOPT_PROXY]);
 });
 
 

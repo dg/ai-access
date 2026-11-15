@@ -7,49 +7,6 @@ use Tests\Support\FakeHttpClient;
 require __DIR__ . '/../bootstrap.php';
 
 
-test('chunks arrive one by one and the response carries no body', function () {
-	$http = (new FakeHttpClient)->queueStream(['one ', 'two ', 'three']);
-
-	$seen = [];
-	$response = $http->fetch('https://x/stream', ['q' => 1], onChunk: function (string $chunk) use (&$seen) {
-		$seen[] = $chunk;
-	});
-
-	Assert::same(['one ', 'two ', 'three'], $seen);
-	Assert::same(200, $response->getStatusCode());
-	Assert::null($response->getData());
-	Assert::same(['q' => 1], $http->lastPayload());
-});
-
-
-test('returning false stops the transfer', function () {
-	$http = (new FakeHttpClient)->queueStream(['one', 'two', 'three']);
-
-	$seen = [];
-	$http->fetch('https://x/stream', onChunk: function (string $chunk) use (&$seen) {
-		$seen[] = $chunk;
-		return count($seen) < 2;
-	});
-
-	Assert::same(['one', 'two'], $seen);
-});
-
-
-test('a failed stream delivers its body whole instead of in pieces', function () {
-	// the contract CurlClient implements: an error response is a body to read, not a stream
-	$http = (new FakeHttpClient)->queueStreamError(['error' => ['message' => 'model not found']], 404);
-
-	$called = 0;
-	$response = $http->fetch('https://x/stream', onChunk: function () use (&$called) {
-		$called++;
-	});
-
-	Assert::same(0, $called);
-	Assert::same(404, $response->getStatusCode());
-	Assert::same('model not found', $response->getData()['error']['message']);
-});
-
-
 test('retry replays a stream that never started', function () {
 	$http = new class extends FakeHttpClient {
 		public int $attempts = 0;

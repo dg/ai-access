@@ -133,7 +133,7 @@ test('ChatResponse correctly extracts usage information', function () {
 	Assert::type(Usage::class, $usage);
 	Assert::same($promptTokens, $usage->inputTokens);
 	Assert::same($candidatesTokens, $usage->outputTokens);
-	Assert::null($usage->reasoningTokens); // Gemini doesn't have reasoning tokens
+	Assert::null($usage->reasoningTokens);
 	Assert::same($rawResponse['usageMetadata'], $usage->raw);
 });
 
@@ -158,7 +158,7 @@ test('ChatResponse returns null usage when not provided', function () {
 });
 
 
-test('ChatResponse handles content filtering', function () {
+test('a blocked prompt is reported as filtered', function () {
 	$rawResponse = [
 		'promptFeedback' => [
 			'blockReason' => 'SAFETY',
@@ -174,6 +174,7 @@ test('ChatResponse handles content filtering', function () {
 
 	$response = new ChatResponse($rawResponse);
 	Assert::same('', $response->getText());
+	Assert::same(FinishReason::ContentFiltered, $response->getFinishReason());
 });
 
 

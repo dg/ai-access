@@ -1,20 +1,10 @@
 <?php declare(strict_types=1);
 
-use AIAccess\Chat\Role;
-use AIAccess\Provider\OpenAI\{Batch, BatchResponse, Client};
+use AIAccess\Provider\OpenAI\{BatchResponse, Client};
 use Tester\Assert;
 use Tests\Support\FakeHttpClient;
 
 require __DIR__ . '/../../bootstrap.php';
-
-
-test('createBatch hands the default models over to the batch', function () {
-	$batch = (new Client('key', chatModel: 'model-from-the-client'))->createBatch();
-
-	Assert::type(Batch::class, $batch);
-	// the batch asks for no model of its own, because the client already carries one
-	Assert::type(AIAccess\Provider\OpenAI\Chat::class, $batch->addChat('id'));
-});
 
 
 test('listBatches follows the pages on its own', function () {
@@ -101,39 +91,6 @@ test('Client cancelBatch returns false when cancellation fails', function () {
 	$result = $clientMock->cancelBatch($batchId);
 
 	Assert::false($result);
-});
-
-
-test('submit validates JSONL content structure', function () {
-	$modelName = 'gpt-4o';
-	$customId = 'content-test';
-	$userMessage = 'Test message';
-
-	$clientMock = Mockery::mock(Client::class);
-	$batch = new Batch($clientMock);
-	$chat = $batch->addChat($customId, $modelName);
-	$chat->addMessage($userMessage, Role::User);
-
-	// Capture the lines the batch would upload
-	$capturedLines = null;
-
-	$clientMock->expects('submitBatch')
-		->once()
-		->with(Mockery::any(), Mockery::capture($capturedLines), Mockery::any())
-		->andReturn(new BatchResponse($clientMock, ['id' => 'batch-test']));
-
-	$batch->submit();
-
-	// the lines are produced lazily, so that a huge batch never exists as one string
-	$lines = iterator_to_array($capturedLines);
-	Assert::count(1, $lines); // Should have 1 item
-
-	$requestData = json_decode($lines[0], associative: true);
-	Assert::same($customId, $requestData['custom_id']);
-	Assert::same('POST', $requestData['method']);
-	Assert::same('/v1/responses', $requestData['url']);
-	Assert::true(isset($requestData['body']['model']));
-	Assert::true(isset($requestData['body']['input']));
 });
 
 

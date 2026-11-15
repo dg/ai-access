@@ -8,19 +8,6 @@ use Tester\Assert;
 require __DIR__ . '/../../bootstrap.php';
 
 
-test('BatchResponse initialization', function () {
-	$batchData = [
-		'id' => 'batch-123',
-		'status' => 'in_progress',
-	];
-
-	$clientMock = Mockery::mock(Client::class);
-	$response = new BatchResponse($clientMock, $batchData);
-
-	Assert::type(BatchResponse::class, $response);
-});
-
-
 test('getStatus returns correct Status enum for various status values', function () {
 	$clientMock = Mockery::mock(Client::class);
 
@@ -315,7 +302,7 @@ test('getError says nothing about requests that failed one by one', function () 
 
 
 test('getCreatedAt parses timestamp correctly', function () {
-	$timestamp = 1_713_702_896; // Unix timestamp for 2024-04-21 13:34:56 UTC
+	$timestamp = 1_713_702_896; // Unix timestamp for 2024-04-21 12:34:56 UTC
 	$batchData = [
 		'id' => 'batch-123',
 		'created_at' => $timestamp,
@@ -340,7 +327,7 @@ test('getCreatedAt returns null for invalid or missing timestamp', function () {
 
 
 test('getCompletedAt checks various timestamp fields', function () {
-	$timestamp = 1_713_702_896; // Unix timestamp for 2024-04-21 13:34:56 UTC
+	$timestamp = 1_713_702_896; // Unix timestamp for 2024-04-21 12:34:56 UTC
 
 	$clientMock = Mockery::mock(Client::class);
 
@@ -377,32 +364,4 @@ test('getCompletedAt returns null for missing timestamp', function () {
 	// Missing timestamp
 	$response = new BatchResponse($clientMock, ['id' => 'batch-1']);
 	Assert::null($response->getCompletedAt());
-});
-
-
-test('getRawResponse returns original batch data', function () {
-	$batchData = [
-		'id' => 'batch-123',
-		'status' => 'in_progress',
-		'custom_field' => 'custom_value',
-	];
-
-	$clientMock = Mockery::mock(Client::class);
-	$response = new BatchResponse($clientMock, $batchData);
-
-	Assert::same($batchData, $response->getRawResponse());
-});
-
-
-test('getId returns batch ID', function () {
-	$batchId = 'batch-id-12345';
-	$batchData = [
-		'id' => $batchId,
-		'status' => 'in_progress',
-	];
-
-	$clientMock = Mockery::mock(Client::class);
-	$response = new BatchResponse($clientMock, $batchData);
-
-	Assert::same($batchId, $response->getId());
 });

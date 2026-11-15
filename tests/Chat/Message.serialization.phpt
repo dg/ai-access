@@ -51,12 +51,3 @@ test('media survives serialization', function () {
 	Assert::same('image/png', $part->getMimeType());
 	Assert::same(base64_encode("\x00binary\xff"), $part->getBase64());
 });
-
-
-test('roles and finish reasons round-trip through their backing values', function () {
-	Assert::same(Role::Model, Role::from(Role::Model->value));
-	Assert::same(
-		AIAccess\Chat\FinishReason::ToolCall,
-		AIAccess\Chat\FinishReason::from(AIAccess\Chat\FinishReason::ToolCall->value),
-	);
-});

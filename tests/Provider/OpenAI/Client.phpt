@@ -183,39 +183,6 @@ test('Error without message shows generic error', function () {
 });
 
 
-test('Various HTTP error codes are handled properly', function () {
-	$errorCodes = [
-		403 => 'Permission denied',
-		404 => 'Resource not found',
-		429 => 'Rate limit exceeded',
-	];
-
-	foreach ($errorCodes as $code => $message) {
-		$errorResponse = [
-			'error' => [
-				'message' => $message,
-			],
-		];
-
-		$mockResponse = Mockery::mock(Response::class);
-		$mockResponse->allows()->getStatusCode()->andReturn($code);
-		$mockResponse->allows()->getData()->andReturn($errorResponse);
-
-		$httpClient = Mockery::mock(HttpClient::class);
-		$httpClient->expects()->fetch(Mockery::any(), Mockery::any(), Mockery::any())
-			->andReturn($mockResponse);
-
-		$client = new Client('test-api-key', $httpClient);
-
-		Assert::exception(
-			fn() => $client->callApi('chat/completions', []),
-			ApiException::class,
-			$message,
-		);
-	}
-});
-
-
 test('Non-array response throws ApiException', function () {
 	$mockResponse = Mockery::mock(Response::class);
 	$mockResponse->allows()

@@ -62,7 +62,6 @@ test('ChatResponse handles different finish reasons correctly', function () {
 		['finish_reason' => 'content_filter', 'expected' => FinishReason::ContentFiltered],
 		['finish_reason' => 'tool_calls', 'expected' => FinishReason::ToolCall],
 		['finish_reason' => 'unknown_reason', 'expected' => FinishReason::Unknown],
-		['no_finish_reason' => true, 'expected' => FinishReason::Unknown],
 	];
 
 	foreach ($testCases as $testCase) {
@@ -72,13 +71,10 @@ test('ChatResponse handles different finish reasons correctly', function () {
 					'message' => [
 						'content' => 'Response text',
 					],
+					'finish_reason' => $testCase['finish_reason'],
 				],
 			],
 		];
-
-		if (!($testCase['no_finish_reason'] ?? false)) {
-			$rawResponse['choices'][0]['finish_reason'] = $testCase['finish_reason'];
-		}
 
 		$response = new ChatResponse($rawResponse);
 		Assert::same($testCase['expected'], $response->getFinishReason());

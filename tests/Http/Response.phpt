@@ -6,18 +6,6 @@ use Tester\Assert;
 require __DIR__ . '/../bootstrap.php';
 
 
-test('Response constructor and getters', function () {
-	$statusCode = 200;
-	$headers = ['content-type' => ['application/json']];
-	$data = ['message' => 'ok'];
-
-	$response = new Response($statusCode, $headers, $data);
-
-	Assert::same($statusCode, $response->getStatusCode());
-	Assert::same($data, $response->getData());
-});
-
-
 test('Response header lookup (case-insensitive)', function () {
 	$headers = [
 		'content-type' => ['application/json'],

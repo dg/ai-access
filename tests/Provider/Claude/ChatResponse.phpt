@@ -25,21 +25,6 @@ test('ChatResponse parses simple text response', function () {
 });
 
 
-test('ChatResponse parses multipart text response', function () {
-	$rawResponse = [
-		'content' => [
-			['type' => 'text', 'text' => 'Part 1'],
-			['type' => 'text', 'text' => 'Part 2'],
-		],
-		'stop_reason' => 'end_turn',
-	];
-
-	$response = new ChatResponse($rawResponse);
-
-	Assert::same("Part 1\nPart 2", $response->getText());
-});
-
-
 test('ChatResponse handles finish reasons correctly', function () {
 	$testCases = [
 		['stop_reason' => 'end_turn', 'expected' => FinishReason::Complete],

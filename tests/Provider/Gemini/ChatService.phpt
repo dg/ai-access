@@ -8,33 +8,6 @@ use Tester\Assert;
 require __DIR__ . '/../../bootstrap.php';
 
 
-test('Chat initialization with model', function () {
-	$modelName = 'gemini-1.5-pro';
-
-	$clientMock = Mockery::mock(Client::class);
-	$chat = new Chat($clientMock, $modelName);
-
-	Assert::type(Chat::class, $chat);
-});
-
-
-test('Chat setOptions returns self for fluent interface', function () {
-	$clientMock = Mockery::mock(Client::class);
-	$chat = new Chat($clientMock, 'gemini-1.5-pro');
-
-	$result = $chat->setOptions(
-		maxOutputTokens: 100,
-		temperature: 0.7,
-		topK: 10,
-		topP: 0.9,
-		stopSequences: ['STOP'],
-		safetySettings: [['category' => 'HARM_CATEGORY_DANGEROUS', 'threshold' => 'BLOCK_MEDIUM_AND_ABOVE']],
-	);
-
-	Assert::same($chat, $result);
-});
-
-
 test('Chat builds correct API payload with user message', function () {
 	$modelName = 'gemini-1.5-pro';
 	$userMessage = 'Hello Gemini';

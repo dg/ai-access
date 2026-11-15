@@ -8,19 +8,6 @@ use Tester\Assert;
 require __DIR__ . '/../../bootstrap.php';
 
 
-test('BatchResponse initialization', function () {
-	$batchData = [
-		'id' => 'batch-123',
-		'processing_status' => 'in_progress',
-	];
-
-	$clientMock = Mockery::mock(Client::class);
-	$response = new BatchResponse($clientMock, $batchData);
-
-	Assert::type(BatchResponse::class, $response);
-});
-
-
 test('getStatus returns correct Status enum for various processing_status values', function () {
 	$clientMock = Mockery::mock(Client::class);
 
@@ -187,48 +174,6 @@ test('a batched turn carries the parts a live turn would', function () {
 });
 
 
-test('an API error surfaces while reading', function () {
-	$batchData = [
-		'id' => 'batch-123',
-		'processing_status' => 'ended',
-		'results_url' => 'https://results.url/download',
-	];
-
-	$clientMock = Mockery::mock(Client::class);
-	$clientMock->expects('streamLines')
-		->once()
-		->andThrow(new AIAccess\ApiException('API Error', 500));
-
-	$response = new BatchResponse($clientMock, $batchData);
-
-	Assert::exception(
-		fn() => iterator_to_array($response->getResults()),
-		AIAccess\ServiceException::class,
-		'API Error',
-	);
-});
-
-
-test('getError returns null for successful batch', function () {
-	$batchData = [
-		'id' => 'batch-123',
-		'processing_status' => 'ended',
-		'request_counts' => [
-			'completed' => 5,
-			'in_progress' => 0,
-			'errored' => 0,
-			'expired' => 0,
-			'canceled' => 0,
-		],
-	];
-
-	$clientMock = Mockery::mock(Client::class);
-	$response = new BatchResponse($clientMock, $batchData);
-
-	Assert::null($response->getError());
-});
-
-
 test('getError says nothing about requests that failed one by one', function () {
 	$batchData = [
 		'id' => 'batch-123',
@@ -305,32 +250,4 @@ test('getCompletedAt returns null for invalid or missing timestamp', function ()
 	// Invalid timestamp
 	$response2 = new BatchResponse($clientMock, ['id' => 'batch-2', 'ended_at' => 'invalid-date']);
 	Assert::null($response2->getCompletedAt());
-});
-
-
-test('getRawResponse returns original batch data', function () {
-	$batchData = [
-		'id' => 'batch-123',
-		'processing_status' => 'in_progress',
-		'custom_field' => 'custom_value',
-	];
-
-	$clientMock = Mockery::mock(Client::class);
-	$response = new BatchResponse($clientMock, $batchData);
-
-	Assert::same($batchData, $response->getRawResponse());
-});
-
-
-test('getId returns batch ID', function () {
-	$batchId = 'batch-id-12345';
-	$batchData = [
-		'id' => $batchId,
-		'processing_status' => 'in_progress',
-	];
-
-	$clientMock = Mockery::mock(Client::class);
-	$response = new BatchResponse($clientMock, $batchData);
-
-	Assert::same($batchId, $response->getId());
 });

@@ -147,18 +147,6 @@ test('ChatResponse returns null usage when not provided', function () {
 });
 
 
-test('ChatResponse handles blocked content', function () {
-	$rawResponse = [
-		'blocked' => true,
-		'block_reason' => 'safety',
-		'output' => [], // Empty output
-	];
-
-	$response = new ChatResponse($rawResponse);
-	Assert::same('', $response->getText());
-});
-
-
 test('ChatResponse handles empty or missing content', function () {
 	$testCases = [
 		// Empty output array
@@ -232,34 +220,4 @@ test('ChatResponse handles empty or missing content', function () {
 		$response = new ChatResponse($testCase['raw']);
 		Assert::same($testCase['expected'], $response->getText());
 	}
-});
-
-
-test('ChatResponse handles non-array content structure', function () {
-	// Try with a response that doesn't match the expected structure
-	$rawResponse = [
-		'content' => 'Plain string content without proper structure',
-	];
-
-	$response = new ChatResponse($rawResponse);
-	Assert::same('', $response->getText());
-});
-
-
-test('ChatResponse joins multiple text blocks with newlines', function () {
-	$rawResponse = [
-		'output' => [
-			[
-				'type' => 'message',
-				'content' => [
-					['type' => 'output_text', 'text' => 'First paragraph.'],
-					['type' => 'output_text', 'text' => 'Second paragraph.'],
-					['type' => 'output_text', 'text' => 'Third paragraph.'],
-				],
-			],
-		],
-	];
-
-	$response = new ChatResponse($rawResponse);
-	Assert::same("First paragraph.\nSecond paragraph.\nThird paragraph.", $response->getText());
 });

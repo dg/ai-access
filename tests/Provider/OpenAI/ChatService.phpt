@@ -8,37 +8,6 @@ use Tester\Assert;
 require __DIR__ . '/../../bootstrap.php';
 
 
-test('Chat initialization with model', function () {
-	$modelName = 'gpt-4o';
-
-	$clientMock = Mockery::mock(Client::class);
-	$chat = new Chat($clientMock, $modelName);
-
-	Assert::type(Chat::class, $chat);
-});
-
-
-test('Chat setOptions returns self for fluent interface', function () {
-	$clientMock = Mockery::mock(Client::class);
-	$chat = new Chat($clientMock, 'gpt-4o');
-
-	$result = $chat->setOptions(
-		maxOutputTokens: 1000,
-		temperature: 0.7,
-		topP: 0.9,
-		metadata: ['user_id' => '12345'],
-		parallelToolCalls: true,
-		previousResponseId: 'resp_1234',
-		reasoning: ['enabled' => true],
-		store: true,
-		text: ['format' => 'paragraph'],
-		include: ['reasoning'],
-	);
-
-	Assert::same($chat, $result);
-});
-
-
 test('Chat builds correct API payload with minimal options', function () {
 	$modelName = 'gpt-4o';
 	$userMessage = 'Hello OpenAI';

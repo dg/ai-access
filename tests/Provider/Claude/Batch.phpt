@@ -2,31 +2,10 @@
 
 use AIAccess\Chat\Role;
 use AIAccess\LogicException;
-use AIAccess\Provider\Claude\{Batch, BatchResponse, Chat, Client};
+use AIAccess\Provider\Claude\{Batch, Client};
 use Tester\Assert;
 
 require __DIR__ . '/../../bootstrap.php';
-
-
-test('Batch initialization', function () {
-	$clientMock = Mockery::mock(Client::class);
-	$batch = new Batch($clientMock);
-
-	Assert::type(Batch::class, $batch);
-});
-
-
-test('addChat adds chat with correct model and ID', function () {
-	$modelName = 'claude-3-sonnet-20240229';
-	$customId = 'test-chat-1';
-
-	$clientMock = Mockery::mock(Client::class);
-	$batch = new Batch($clientMock);
-
-	$chat = $batch->addChat($customId, $modelName);
-
-	Assert::type(Chat::class, $chat);
-});
 
 
 test('addChat throws exception for duplicate IDs', function () {
@@ -60,61 +39,24 @@ test('submit throws exception for empty batch', function () {
 });
 
 
-test('submit builds correct payload and returns BatchResponse', function () {
-	$modelName = 'claude-3-sonnet-20240229';
-	$customId1 = 'chat-1';
-	$customId2 = 'chat-2';
-	$userMessage1 = 'Hello Claude';
-	$userMessage2 = 'Another message';
-	$systemInstruction = 'You are a helpful assistant';
-
-	// Expected response from API
-	$apiResponse = [
-		'id' => 'batch-123456',
-		'status' => 'accepted',
-		'processing_status' => 'in_progress',
-	];
-
+test('each chat becomes one request carrying the payload it would send live', function () {
+	$capturedPayload = null;
 	$clientMock = Mockery::mock(Client::class);
-
-	// Set up the first chat
-	$batch = new Batch($clientMock);
-	$chat1 = $batch->addChat($customId1, $modelName);
-	$chat1->setSystemInstruction($systemInstruction);
-	$chat1->addMessage($userMessage1, Role::User);
-
-	// Set up the second chat
-	$chat2 = $batch->addChat($customId2, $modelName);
-	$chat2->addMessage($userMessage2, Role::User);
-
-	// Setup expectations for API call
 	$clientMock->expects('callApi')
 		->once()
-		->with('v1/messages/batches', Mockery::on(function ($payload) use ($customId1, $customId2) {
-			// Verify the structure of the payload
-			if (!isset($payload['requests']) || count($payload['requests']) !== 2) {
-				return false;
-			}
+		->with('v1/messages/batches', Mockery::capture($capturedPayload))
+		->andReturn(['id' => 'batch-123456', 'processing_status' => 'in_progress']);
 
-			// Check that both custom IDs are present
-			$customIds = array_column($payload['requests'], 'custom_id');
-			if (!in_array($customId1, $customIds, true) || !in_array($customId2, $customIds, true)) {
-				return false;
-			}
-
-			// Verify each request has required parameters
-			foreach ($payload['requests'] as $request) {
-				$params = $request['params'];
-				if (!isset($params['model']) || !isset($params['messages']) || !isset($params['max_tokens'])) {
-					return false;
-				}
-			}
-
-			return true;
-		}))
-		->andReturn($apiResponse);
+	$batch = new Batch($clientMock);
+	$chat1 = $batch->addChat('chat-1', 'claude-sonnet-5');
+	$chat1->setSystemInstruction('You are a helpful assistant');
+	$chat1->addMessage('Hello Claude', Role::User);
+	$batch->addChat('chat-2', 'claude-sonnet-5')->addMessage('Another message', Role::User);
 
 	$response = $batch->submit();
 
-	Assert::type(BatchResponse::class, $response);
+	Assert::same(['chat-1', 'chat-2'], array_column($capturedPayload['requests'], 'custom_id'));
+	Assert::same($chat1->buildPayload(), $capturedPayload['requests'][0]['params']);
+	Assert::same('Another message', $capturedPayload['requests'][1]['params']['messages'][0]['content']);
+	Assert::same('batch-123456', $response->getId());
 });

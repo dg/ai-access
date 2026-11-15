@@ -8,32 +8,6 @@ use Tester\Assert;
 require __DIR__ . '/../../bootstrap.php';
 
 
-test('Chat initialization with model', function () {
-	$modelName = 'deepseek-coder';
-
-	$clientMock = Mockery::mock(Client::class);
-	$chat = new Chat($clientMock, $modelName);
-
-	Assert::type(Chat::class, $chat);
-});
-
-
-test('Chat setOptions returns self for fluent interface', function () {
-	$clientMock = Mockery::mock(Client::class);
-	$chat = new Chat($clientMock, 'deepseek-coder');
-
-	$result = $chat->setOptions(
-		maxOutputTokens: 100,
-		temperature: 0.7,
-		topP: 0.9,
-		stopSequences: ['STOP'],
-		responseFormat: ['type' => 'json_object'],
-	);
-
-	Assert::same($chat, $result);
-});
-
-
 test('Chat builds correct API payload with minimal options', function () {
 	$modelName = 'deepseek-coder';
 	$userMessage = 'Hello DeepSeek';

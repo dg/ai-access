@@ -70,7 +70,7 @@ test('countTokens includes only necessary fields when options are set', function
 	$clientMock->expects('callApi')
 		->once()
 		->with('v1/messages/count_tokens', Mockery::on(function ($payload) {
-			// Only these three fields should be present
+			// Only these two fields should be present
 			$expectedFields = ['model', 'messages'];
 			$actualFields = array_keys($payload);
 			sort($expectedFields);

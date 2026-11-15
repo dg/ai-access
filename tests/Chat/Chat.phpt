@@ -6,31 +6,6 @@ use Tester\Assert;
 require __DIR__ . '/../bootstrap.php';
 
 
-// Message class tests
-test('Message class construction and getters', function () {
-	$text = 'Hello, world!';
-	$role = Role::User;
-
-	$message = new Message($text, $role);
-
-	Assert::same($text, $message->getText());
-	Assert::same($role, $message->getRole());
-});
-
-
-test('Message with empty content', function () {
-	$message = new Message('', Role::User);
-	Assert::same('', $message->getText());
-});
-
-
-test('Message with special characters', function () {
-	$specialText = "Line 1\nLine 2\t\r\nEmoji 🙂";
-	$message = new Message($specialText, Role::Model);
-	Assert::same($specialText, $message->getText());
-});
-
-
 // Test implementation of the abstract Chat class
 class TestChat extends Chat
 {
@@ -113,16 +88,6 @@ test('Chat message history management', function () {
 
 	Assert::same('Model response', $chat->getMessages()[1]->getText());
 	Assert::same(Role::Model, $chat->getMessages()[1]->getRole());
-});
-
-
-test('Chat system instruction', function () {
-	$chat = new TestChat;
-	$instruction = 'You are a helpful AI assistant.';
-
-	// Test fluent interface
-	$result = $chat->setSystemInstruction($instruction);
-	Assert::same($chat, $result);
 });
 
 

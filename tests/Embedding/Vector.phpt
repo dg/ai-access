@@ -7,32 +7,11 @@ use Tester\Assert;
 require __DIR__ . '/../bootstrap.php';
 
 
-test('Vector construction with valid float array', function () {
-	$values = [0.1, 0.2, 0.3, 0.4, 0.5];
-	$vector = new Vector($values);
-
-	Assert::same($values, $vector->toArray());
-});
-
-
 test('Vector construction fails with non-float values', function () {
 	Assert::exception(
-		fn() => new Vector(['not a float', 0.2, 0.3]),
+		fn() => new Vector([0.1, 'string', 0.3]),
 		TypeError::class,
 	);
-});
-
-
-test('toArray returns the original values', function () {
-	$values = [0.1, -0.5, 0.75, 1.0, -0.33];
-	$vector = new Vector($values);
-
-	$returnedValues = $vector->toArray();
-	Assert::same($values, $returnedValues);
-
-	// Ensure returned value is a copy and can't modify the original
-	$returnedValues[0] = 999.0;
-	Assert::same($values, $vector->toArray());
 });
 
 
@@ -110,16 +89,4 @@ test('truncated data throws instead of yielding a silently empty vector', functi
 
 	// an empty vector serializes to an empty string, so that roundtrip has to survive
 	Assert::same([], Vector::deserialize((new Vector([]))->serialize())->toArray());
-});
-
-
-test('Vector constructor validates array with variadic helper', function () {
-	// This should pass - all floats
-	new Vector([0.1, 0.2, 0.3]);
-
-	// This should throw a TypeError - mixed types
-	Assert::exception(
-		fn() => new Vector([0.1, 'string', 0.3]),
-		TypeError::class,
-	);
 });

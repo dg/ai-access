@@ -2,31 +2,11 @@
 
 use AIAccess\Chat\Role;
 use AIAccess\LogicException;
-use AIAccess\Provider\OpenAI\{Batch, BatchResponse, Chat, Client};
+use AIAccess\Provider\OpenAI\{Batch, Client};
 use Tester\Assert;
+use Tests\Support\FakeHttpClient;
 
 require __DIR__ . '/../../bootstrap.php';
-
-
-test('Batch initialization', function () {
-	$clientMock = Mockery::mock(Client::class);
-	$batch = new Batch($clientMock);
-
-	Assert::type(Batch::class, $batch);
-});
-
-
-test('addChat adds chat with correct model and ID', function () {
-	$modelName = 'gpt-4o';
-	$customId = 'test-chat-1';
-
-	$clientMock = Mockery::mock(Client::class);
-	$batch = new Batch($clientMock);
-
-	$chat = $batch->addChat($customId, $modelName);
-
-	Assert::type(Chat::class, $chat);
-});
 
 
 test('addChat throws exception for duplicate IDs', function () {
@@ -48,18 +28,6 @@ test('addChat throws exception for duplicate IDs', function () {
 });
 
 
-test('setMetadata sets metadata for batch job', function () {
-	$clientMock = Mockery::mock(Client::class);
-	$batch = new Batch($clientMock);
-
-	$metadata = ['user_id' => '12345', 'project' => 'test-project'];
-	$result = $batch->setMetadata($metadata);
-
-	// Check fluent interface
-	Assert::same($batch, $result);
-});
-
-
 test('submit throws exception for empty batch', function () {
 	$clientMock = Mockery::mock(Client::class);
 	$batch = new Batch($clientMock);
@@ -72,45 +40,27 @@ test('submit throws exception for empty batch', function () {
 });
 
 
-test('submit creates content file and submits batch request', function () {
-	$modelName = 'gpt-4o';
-	$customId1 = 'chat-1';
-	$customId2 = 'chat-2';
-	$userMessage1 = 'Hello GPT';
-	$userMessage2 = 'Another message';
-	$systemInstruction = 'You are a helpful assistant';
-
-	// Expected response from API
-	$apiResponse = [
-		'id' => 'batch-123456',
-		'status' => 'validating',
-	];
-
-	$clientMock = Mockery::mock(Client::class);
-
-	// Set up the first chat
-	$batch = new Batch($clientMock);
-	$chat1 = $batch->addChat($customId1, $modelName);
-	$chat1->setSystemInstruction($systemInstruction);
-	$chat1->addMessage($userMessage1, Role::User);
-
-	// Set up the second chat
-	$chat2 = $batch->addChat($customId2, $modelName);
-	$chat2->addMessage($userMessage2, Role::User);
-
-	// Set metadata
-	$metadata = ['user_id' => '12345'];
-	$batch->setMetadata($metadata);
-
-	// uploading and creating the job is the client's business, shared with the image batch
-	$clientMock->expects('submitBatch')
-		->once()
-		->with('/v1/responses', Mockery::type('iterable'), $metadata)
-		->andReturn(new BatchResponse($clientMock, $apiResponse));
+test('submit uploads one line per chat and creates the job with the metadata', function () {
+	$http = (new FakeHttpClient)->queue(['id' => 'file-1'])->queue(['id' => 'batch-123456', 'status' => 'validating']);
+	$batch = (new Client('key', $http))->createBatch();
+	$batch->addChat('chat-1', 'gpt-4o')->setSystemInstruction('You are a helpful assistant')->addMessage('Hello GPT', Role::User);
+	$batch->addChat('chat-2', 'gpt-4o')->addMessage('Another message', Role::User);
+	$batch->setMetadata(['user_id' => '12345']);
 
 	$response = $batch->submit();
 
-	Assert::type(BatchResponse::class, $response);
+	$lines = array_map(fn($line) => json_decode($line, associative: true), explode("\n", trim($http->uploads[0]['file'])));
+	Assert::same(['chat-1', 'chat-2'], array_column($lines, 'custom_id'));
+	Assert::same('POST', $lines[0]['method']);
+	Assert::same('/v1/responses', $lines[0]['url']);
+	Assert::same('gpt-4o', $lines[0]['body']['model']);
+	Assert::same('You are a helpful assistant', $lines[0]['body']['instructions']);
+
+	Assert::same('https://api.openai.com/v1/batches', $http->lastRequest()['url']);
+	Assert::same('/v1/responses', $http->lastPayload()['endpoint']);
+	Assert::same('file-1', $http->lastPayload()['input_file_id']);
+	Assert::same(['user_id' => '12345'], $http->lastPayload()['metadata']);
+	Assert::same('batch-123456', $response->getId());
 });
 
 

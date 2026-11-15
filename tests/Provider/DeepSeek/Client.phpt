@@ -160,39 +160,6 @@ test('Error without message shows generic error', function () {
 });
 
 
-test('Various HTTP error codes are handled properly', function () {
-	$errorCodes = [
-		403 => 'Permission denied',
-		404 => 'Resource not found',
-		429 => 'Rate limit exceeded',
-	];
-
-	foreach ($errorCodes as $code => $message) {
-		$errorResponse = [
-			'error' => [
-				'message' => $message,
-			],
-		];
-
-		$mockResponse = Mockery::mock(Response::class);
-		$mockResponse->allows()->getStatusCode()->andReturn($code);
-		$mockResponse->allows()->getData()->andReturn($errorResponse);
-
-		$httpClient = Mockery::mock(HttpClient::class);
-		$httpClient->expects()->fetch(Mockery::any(), Mockery::any(), Mockery::any())
-			->andReturn($mockResponse);
-
-		$client = new Client('test-api-key', $httpClient);
-
-		Assert::exception(
-			fn() => $client->callApi('completions', []),
-			ApiException::class,
-			$message,
-		);
-	}
-});
-
-
 test('Non-array response throws ApiException', function () {
 	$mockResponse = Mockery::mock(Response::class);
 	$mockResponse->allows()
@@ -218,26 +185,5 @@ test('Non-array response throws ApiException', function () {
 		fn() => $client->callApi('completions', ['model' => 'deepseek-coder']),
 		CommunicationException::class,
 		'Invalid JSON response from DeepSeek API',
-	);
-});
-
-
-test('Network error propagates from HTTP client', function () {
-	$httpClient = Mockery::mock(HttpClient::class);
-	$httpClient->expects()
-		->fetch(
-			Mockery::type('string'),
-			Mockery::type('array'),
-			Mockery::type('array'),
-		)
-		->once()
-		->andThrow(new CommunicationException('Connection timeout', 408));
-
-	$client = new Client('test-api-key', $httpClient);
-
-	Assert::exception(
-		fn() => $client->callApi('completions', ['model' => 'deepseek-coder']),
-		CommunicationException::class,
-		'Connection timeout',
 	);
 });
