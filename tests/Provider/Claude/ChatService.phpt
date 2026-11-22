@@ -156,6 +156,29 @@ test('Chat handles empty system instruction', function () {
 });
 
 
+test('a cached system instruction goes as a block marked for caching', function () {
+	$capturedPayload = null;
+
+	$clientMock = Mockery::mock(Client::class);
+	$clientMock->expects('callApi')
+		->with('v1/messages', Mockery::capture($capturedPayload))
+		->andReturn(['content' => [['text' => 'Response', 'type' => 'text']], 'stop_reason' => 'end_turn']);
+
+	$chat = new Chat($clientMock, 'claude-sonnet-5-5');
+	$chat->setSystemInstruction('Shared instructions');
+	$chat->setOptions(cacheSystemInstruction: true);
+	$chat->setOptions(maxOutputTokens: 100);
+	$chat->addMessage('Hello', Role::User);
+	$chat->sendMessage();
+
+	Assert::same(
+		[['type' => 'text', 'text' => 'Shared instructions', 'cache_control' => ['type' => 'ephemeral']]],
+		$capturedPayload['system'],
+	);
+	Assert::false(isset($capturedPayload['cacheSystemInstruction']));
+});
+
+
 test('Chat preserves messages when API call fails', function () {
 	$clientMock = Mockery::mock(Client::class);
 	$clientMock->expects('callApi')

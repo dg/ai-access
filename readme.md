@@ -196,6 +196,13 @@ $response = $chat->sendMessage($question);
 $client->deleteCachedContent($cache);
 ```
 
+Claude caches only what is marked. A system instruction shared by many requests is marked
+with one option; the first request pays a quarter more for it, the following ones a tenth:
+
+```php
+$chat->setSystemInstruction($brief)->setOptions(cacheSystemInstruction: true);
+```
+
 And when you need something the abstraction does not cover, `$response->getRawResponse()` hands you the provider's complete decoded payload. The unified interface is a convenience, never a cage.
 
 

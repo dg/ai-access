@@ -25,6 +25,8 @@ final class Chat extends AIAccess\Chat\Chat
 	/** @var mixed[]|Structure|null */
 	private array|Structure|null $responseSchema = null;
 
+	private bool $cacheSystemInstruction = false;
+
 
 	public function __construct(
 		private readonly Client $client,
@@ -41,6 +43,7 @@ final class Chat extends AIAccess\Chat\Chat
 	 * @param  ?float  $temperature  Controls randomness (0.0-1.0). Works on 4.6 and older only.
 	 * @param  ?int  $topK  Top-k sampling parameter. Same restriction as temperature.
 	 * @param  ?float  $topP  Nucleus sampling parameter. Same restriction as temperature.
+	 * @param  ?bool  $cacheSystemInstruction  Caches the prompt up to the system instruction, worth it when many requests share it.
 	 */
 	public function setOptions(
 		?int $maxOutputTokens = null,
@@ -48,8 +51,10 @@ final class Chat extends AIAccess\Chat\Chat
 		?float $temperature = null,
 		?int $topK = null,
 		?float $topP = null,
+		?bool $cacheSystemInstruction = null,
 	): static
 	{
+		$this->cacheSystemInstruction = $cacheSystemInstruction ?? $this->cacheSystemInstruction;
 		$this->options = [...$this->options, ...array_filter(
 			[
 				'max_tokens' => $maxOutputTokens,
@@ -142,7 +147,9 @@ final class Chat extends AIAccess\Chat\Chat
 		] + $this->options;
 
 		if ($this->systemInstruction !== null) {
-			$payload['system'] = $this->systemInstruction;
+			$payload['system'] = $this->cacheSystemInstruction
+				? [['type' => 'text', 'text' => $this->systemInstruction, 'cache_control' => ['type' => 'ephemeral']]]
+				: $this->systemInstruction;
 		}
 
 		if ($this->responseSchema !== null) {
