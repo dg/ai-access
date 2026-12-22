@@ -36,7 +36,7 @@ function createClient(?string $capability = null, ?AIAccess\Http\Client $http = 
 		'openai' => [
 			AIAccess\Provider\OpenAI\Client::class,
 			'OPENAI_API_KEY',
-			['chatModel' => 'gpt-5.6-luna', 'imageModel' => 'gpt-image-2', 'embeddingModel' => 'text-embedding-3-small'],
+			['chatModel' => 'gpt-5.6-luna', 'imageModel' => 'gpt-image-2.5-sunburst', 'embeddingModel' => 'text-embedding-3-small'],
 			fn(string $key, AIAccess\Http\Client $http, array $m) => new AIAccess\Provider\OpenAI\Client($key, $http, $m['chatModel'], $m['imageModel'], $m['embeddingModel']),
 		],
 		'claude' => [

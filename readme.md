@@ -408,7 +408,7 @@ Image Generation
 📖 Docs: [Image Generation](https://ai-access.deegee.dev/images) · ▶ Full runnable examples: [examples/images/](examples/images)
 
 ```php
-$image = $client->generateImage('A lighthouse on a cliff, flat vector style', 'gpt-image-2');
+$image = $client->generateImage('A lighthouse on a cliff, flat vector style', 'gpt-image-2.5-sunburst');
 
 $image->save('lighthouse.png');
 ```
@@ -426,7 +426,7 @@ use AIAccess\Media;
 
 $image = $client->generateImage(
 	'The same lighthouse at night',
-	'gpt-image-2',
+	'gpt-image-2.5-sunburst',
 	references: [Media::fromFile('lighthouse.png')],
 );
 ```
@@ -573,9 +573,9 @@ Pictures queue in the very same batch, at the same discount, on OpenAI and Gemin
 
 ```php
 $batch = $client->createBatch();
-$batch->addImageRequest('hero', 'A red fox in snow', 'gpt-image-2')
+$batch->addImageRequest('hero', 'A red fox in snow', 'gpt-image-2.5-sunburst')
 	->setOptions(size: '1536x1024', quality: 'high');
-$batch->addImageRequest('thumb', 'The same fox, small', 'gpt-image-2');
+$batch->addImageRequest('thumb', 'The same fox, small', 'gpt-image-2.5-sunburst');
 
 $batchId = $batch->submit()->getId();
 ```

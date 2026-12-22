@@ -35,7 +35,7 @@ OpenAI and Gemini can do this; xAI takes a prompt only and says so.
 ```php
 $image = $client->generateImage(
 	'Keep the composition and palette, but make it a winter scene.',
-	'gpt-image-2',
+	'gpt-image-2.5-sunburst',
 	references: [AIAccess\Media::fromFile('cover.png')],
 	size: '1024x1024',
 	quality: 'high',
