@@ -75,6 +75,13 @@ Requires PHP 8.3 or later.
 
  <!---->
 
+Supported Versions
+==================
+
+Version **1.2** is supported. Versions 1.1 and older have reached their end of support and receive no further fixes.
+
+ <!---->
+
 Getting Started
 ===============
 📖 Docs: [Getting Started](https://ai-access.deegee.dev/getting-started)
