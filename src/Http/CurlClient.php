@@ -166,7 +166,8 @@ final class CurlClient implements Client
 		} elseif (is_array($payload)) {
 			$headers['content-type'] = 'application/json';
 			$headers['accept'] = 'application/json';
-			curl_setopt($ch, CURLOPT_POSTFIELDS, Helpers::encodeJson($payload));
+			// an empty array would go out as a list, which Gemini rejects
+			curl_setopt($ch, CURLOPT_POSTFIELDS, Helpers::encodeJson($payload ?: new \stdClass));
 
 		} elseif (is_string($payload)) {
 			curl_setopt($ch, CURLOPT_POSTFIELDS, $payload);

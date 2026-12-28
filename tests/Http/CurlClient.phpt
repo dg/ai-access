@@ -47,6 +47,20 @@ test('POST request with JSON data', function () {
 });
 
 
+test('an empty payload is a JSON object, not a list', function () {
+	$headers = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n";
+	CurlMocker::$response = $headers . '{}';
+	CurlMocker::$headerSize = strlen($headers);
+	CurlMocker::$httpCode = 200;
+	CurlMocker::$contentType = 'application/json';
+
+	(new CurlClient)->fetch('https://api.example.com/items/1:cancel', []);
+
+	Assert::same('POST', CurlMocker::$options[CURLOPT_CUSTOMREQUEST]);
+	Assert::same('{}', CurlMocker::$options[CURLOPT_POSTFIELDS]);
+});
+
+
 test('FormData upload handling', function () {
 	$tempFile = getTempDir() . '/upload-test.txt';
 	file_put_contents($tempFile, 'Test file content');

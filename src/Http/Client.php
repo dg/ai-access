@@ -25,7 +25,7 @@ interface Client
 	 * rather than by total time: it is given up on when nothing arrives for the request
 	 * timeout, however long the whole answer takes.
 	 * @param  string  $url  URL for the request
-	 * @param  string|mixed[]|FormData|null  $payload  Request body (array is encoded as JSON)
+	 * @param  string|mixed[]|FormData|null  $payload  Request body (array is encoded as JSON, an empty one as {})
 	 * @param  array<string, string>  $headers  HTTP headers, keyed by name
 	 * @param  non-empty-string|null  $method  HTTP method (GET, POST, ...), defaults to GET for null payload or POST for non-null payload
 	 * @param  ?\Closure(string): (bool|null)  $onChunk  streams the response body; returning false stops the transfer
