@@ -28,7 +28,6 @@ final class Chat extends OpenAICompatible\BaseChat
 
 	/**
 	 * Sets options specific to this DeepSeek chat session.
-	 *
 	 * @param  ?int  $maxOutputTokens  Maximum tokens to generate (max_tokens).
 	 * @param  ?float  $temperature  Controls randomness (0.0-2.0). Ignored while thinking is enabled, which is the default.
 	 * @param  ?float  $topP  Nucleus sampling parameter (0.0-1.0). Ignored while thinking is enabled.

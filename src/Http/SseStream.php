@@ -14,7 +14,6 @@ namespace AIAccess\Http;
  * Chunks arrive as the network happens to split them, so an event can be torn in half and
  * has to wait for the rest. Providers disagree on everything else: some name their events,
  * some do not, some end with a [DONE] sentinel and some just stop talking.
- *
  * @internal
  */
 final class SseStream

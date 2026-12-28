@@ -18,7 +18,6 @@ use function in_array, is_array, is_string;
  *
  * Claude names its events and builds content block by block; the closing message_delta
  * carries the stop reason and a usage that is **cumulative**, not incremental.
- *
  * @internal
  */
 final class StreamAccumulator

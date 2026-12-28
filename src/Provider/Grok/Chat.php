@@ -26,7 +26,6 @@ final class Chat extends OpenAICompatible\BaseChat
 
 	/**
 	 * Sets options specific to this Grok chat session.
-	 *
 	 * @param  ?int  $maxOutputTokens  Maximum completion tokens (max_completion_tokens).
 	 * @param  ?float  $temperature  Sampling temperature (0.0-2.0).
 	 * @param  ?float  $topP  Nucleus sampling parameter (0.0-1.0).

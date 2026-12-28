@@ -19,7 +19,6 @@ use function is_array, is_string;
  * arguments included. Two traps: the stream ends with a literal [DONE] line that is not
  * JSON, and the chunk carrying the usage has an **empty** choices array, so anything
  * reaching into choices[0] blindly breaks on the last chunk.
- *
  * @internal
  */
 final class StreamAccumulator

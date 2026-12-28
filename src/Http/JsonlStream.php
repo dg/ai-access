@@ -16,7 +16,6 @@ namespace AIAccess\Http;
  * Chat\TextStream, abandoning the iteration is an end rather than a pause - there is
  * nothing to resume a result file for - so the transfer is aborted as soon as the
  * generator is dropped.
- *
  * @internal
  */
 final class JsonlStream

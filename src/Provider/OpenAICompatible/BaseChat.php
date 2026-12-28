@@ -19,7 +19,6 @@ use function is_array, is_string;
  * verbatim: message serialization, tool definitions, the response schema and the stream
  * loop live here once. What genuinely differs - option names, the response subclass, and
  * a dialect spelling the effort or the schema its own way - stays in the subclasses.
- *
  * @internal
  */
 abstract class BaseChat extends AIAccess\Chat\Chat

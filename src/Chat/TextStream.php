@@ -21,7 +21,6 @@ use AIAccess\LogicException;
  * asking the model again, and a second foreach() picks up where the first one stopped.
  * Breaking out is therefore a pause, not an end; to stop the generation for good, and stop
  * paying for it, call cancel().
- *
  * @implements \IteratorAggregate<int, string>
  */
 final class TextStream implements \IteratorAggregate

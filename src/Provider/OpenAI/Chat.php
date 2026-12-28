@@ -36,7 +36,6 @@ final class Chat extends AIAccess\Chat\Chat
 	/**
 	 * Sets options specific to this OpenAI chat session. Options win over what the dedicated
 	 * setters build: $text overrides setResponseSchema(), $reasoning overrides setEffort().
-	 *
 	 * @param  ?int  $maxOutputTokens  An upper bound for tokens in the response (minimum 16).
 	 * @param  ?float  $temperature  Sampling temperature (0–2). Rejected by GPT-5.1 and later unless reasoning effort is none.
 	 * @param  ?float  $topP  Nucleus sampling parameter. Same restriction as temperature.

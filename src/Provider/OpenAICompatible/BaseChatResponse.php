@@ -19,7 +19,6 @@ use function is_array, is_string;
  * Only the parts that genuinely differ between them are left open: how a finish reason is
  * spelled and where cached input tokens are reported. Everything else - the message, the
  * reasoning, the tool calls, the usage - is the same wire format and is parsed here once.
- *
  * @internal
  */
 abstract class BaseChatResponse implements Chat\Response

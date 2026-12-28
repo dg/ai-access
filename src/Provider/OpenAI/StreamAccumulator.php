@@ -19,7 +19,6 @@ use function is_array, is_string;
  * reported as they pass, and the usage and the finish reason are exactly what a non-streamed
  * call would give. Finished items and text deltas are still collected along the way: they
  * are all there is when the caller cancels before the terminal event.
- *
  * @internal
  */
 final class StreamAccumulator

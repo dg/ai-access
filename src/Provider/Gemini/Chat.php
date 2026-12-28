@@ -36,7 +36,6 @@ final class Chat extends AIAccess\Chat\Chat
 
 	/**
 	 * Sets options specific to this Gemini chat session.
-	 *
 	 * @param  ?int  $maxOutputTokens  Maximum tokens to generate.
 	 * @param  ?mixed[]  $safetySettings  Safety filter settings.
 	 * @param  string|string[]|null  $stopSequences  Sequences where the API will stop generating.

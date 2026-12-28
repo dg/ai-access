@@ -18,7 +18,6 @@ use function count, is_array, is_string;
  * Every event here is a complete GenerateContentResponse carrying the next slice of the
  * answer, and there is no event that says "this was the last one" - the stream simply
  * stops. The final shape is therefore the last event with the collected parts put back in.
- *
  * @internal
  */
 final class StreamAccumulator
