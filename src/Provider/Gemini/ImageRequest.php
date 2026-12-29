@@ -70,7 +70,7 @@ final class ImageRequest
 		// the parser skips undecodable bytes, so a broken picture and no picture look alike here
 		$parts = $response->getRawResponse()['candidates'][0]['content']['parts'] ?? null;
 		foreach (is_array($parts) ? $parts : [] as $part) {
-			if (is_array($part) && isset($part['inlineData'])) {
+			if (is_array($part) && isset($part['inlineData']) && !($part['thought'] ?? false)) {
 				throw new AIAccess\UnexpectedResponseException('Image data is not valid base64.');
 			}
 		}

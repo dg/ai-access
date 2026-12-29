@@ -422,9 +422,11 @@ simply more parts. What genuinely differs per provider is worth knowing:
   Google's newer Interactions API is the recommended path for pictures but **has no
   Batch API**, which is why generateContent must stay. Consequence to respect:
   `Gemini\ChatResponse` turns `inlineData` parts into `Media` — before that it dropped
-  them, and an image answer looked empty. Bytes that fail to decode are **skipped there
-  and reported in `ImageRequest::generate()`**: a chat must not lose its text over a
-  broken picture, while the image path has nothing else to return. The flip side is that
+  them, and an image answer looked empty. A part with `thought: true` is a draft the model
+  drew on the way: it becomes a `ReasoningPart`, which replays it and never shows it. Bytes
+  that fail to decode are **skipped there and reported in `ImageRequest::generate()`**:
+  a chat must not lose its text over a broken picture, while the image path has nothing
+  else to return. The flip side is that
   a Gemini model turn can now carry `Media`, so a history replayed on OpenAI or Claude
   tries to put an image into an assistant turn, which those APIs reject.
 - **Gemini is the one that streaming cannot save**, for the reason given above: its

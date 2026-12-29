@@ -153,6 +153,10 @@ final class ChatResponse implements Chat\Response
 						raw: $part,
 					);
 					continue;
+				} elseif (is_array($part['inlineData'] ?? null) && ($part['thought'] ?? false)) {
+					// a draft drawn while thinking is not the answer, but it belongs back into the history
+					$this->parts[] = new Chat\ReasoningPart(null, self::Provider, $part);
+					continue;
 				} elseif (is_array($part['inlineData'] ?? null)) {
 					// bytes that do not decode are skipped like any other unreadable part, so a chat
 					// keeps its text; the image path reports it instead, see ImageRequest::generate()

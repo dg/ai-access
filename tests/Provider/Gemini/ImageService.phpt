@@ -94,3 +94,27 @@ test('aspect ratio and size travel in the image config', function () {
 		$http->lastPayload()['generationConfig']['imageConfig'],
 	);
 });
+
+
+test('a draft drawn while thinking is not the picture', function () {
+	$part = fn(string $data, array $more) => ['inlineData' => ['mimeType' => 'image/png', 'data' => base64_encode($data)]] + $more;
+	$draft = $part('draft', ['thought' => true, 'thoughtSignature' => 'd']);
+	$answer = ['candidates' => [['content' => ['parts' => [$draft, $part('final', [])]], 'finishReason' => 'STOP']]];
+	$http = (new FakeHttpClient)->queue($answer)->queue($answer)->queue($answer);
+	$client = new Client('key', $http);
+	Assert::same('final', $client->generateImage('a circle', 'gemini-3-pro-image')->getData());
+
+	// in a chat the draft goes back untouched, but the answer does not show it
+	$chat = $client->createChat('gemini-3-pro-image');
+	$media = $chat->sendMessage('a circle')->getMessage()->getMedia();
+	Assert::same(['final'], array_map(fn($image) => $image->getData(), $media));
+	$chat->sendMessage('a bigger one');
+	Assert::same($draft, $http->lastPayload()['contents'][1]['parts'][0]);
+
+	$http = (new FakeHttpClient)->queue(['candidates' => [['content' => ['parts' => [$draft]], 'finishReason' => 'STOP']]]);
+	Assert::exception(
+		fn() => (new Client('key', $http))->generateImage('a circle', 'gemini-3-pro-image'),
+		AIAccess\UnexpectedResponseException::class,
+		'No image in the response, finish reason STOP.',
+	);
+});
