@@ -57,7 +57,9 @@ abstract class BaseChat extends AIAccess\Chat\Chat
 
 	protected function generateResponse(): BaseChatResponse
 	{
-		return $this->createResponse($this->callApi($this->buildPayload()), cancelled: false);
+		$response = $this->callApi($this->buildPayload());
+		AIAccess\Helpers::checkError($response);
+		return $this->createResponse($response, cancelled: false);
 	}
 
 

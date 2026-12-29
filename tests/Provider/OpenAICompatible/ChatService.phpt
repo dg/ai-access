@@ -86,3 +86,19 @@ test('an error may be a mere string, streamed or not', function () {
 		);
 	}
 });
+
+
+test('an error inside HTTP 200 is thrown, streamed or not', function () {
+	$error = ['error' => ['message' => 'Upstream is down', 'code' => 502]];
+	$http = (new FakeHttpClient)
+		->queue($error)
+		->queueStream(['data: ' . json_encode($error) . "\n\n"])
+		->queue(['error' => null, 'choices' => [['message' => ['content' => 'fine'], 'finish_reason' => 'stop']]]);
+	$chat = (new Client('key', 'https://example.com/', $http))->createChat('m');
+
+	foreach ([null, fn() => null] as $onStream) {
+		Assert::exception(fn() => $chat->sendMessage('Hi', onStream: $onStream), AIAccess\ApiException::class, 'Upstream is down', 502);
+		Assert::same([], $chat->getMessages());
+	}
+	Assert::same('fine', $chat->sendMessage('Hi')->getText());
+});

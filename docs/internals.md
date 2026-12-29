@@ -147,7 +147,8 @@ providers. Two ending rules matter: an OpenAI stream that goes quiet **without**
 terminal event raises `CommunicationException` instead of posing as a complete answer,
 and an in-band error (an `error` event of Claude and OpenAI, an `error` field of a chunk in
 the `chat/completions` dialect, all inside HTTP 200) raises `ApiException` instead of
-silently truncating the text.
+silently truncating the text. A plain answer of that dialect is checked for the field too,
+because a gateway reports the failure of its upstream there, long after it sent the 200.
 
 **Every accumulator rebuilds the exact shape the non-streaming endpoint returns** and
 hands it to the same `ChatResponse`, so text, usage, finish reason, tool calls and
