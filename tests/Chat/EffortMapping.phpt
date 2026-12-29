@@ -94,3 +94,19 @@ test('nothing is sent when the user did not ask for it', function () {
 		Assert::false(isset($payload['generationConfig']['thinkingConfig']), $class);
 	}
 });
+
+
+test('OpenAI sends the effort beside other options of reasoning, one of the options wins', function () {
+	$cases = [
+		[['summary' => 'auto'], ['summary' => 'auto', 'effort' => 'high']],
+		[['summary' => 'auto', 'effort' => 'minimal'], ['summary' => 'auto', 'effort' => 'minimal']],
+	];
+	foreach ($cases as [$reasoning, $expected]) {
+		$http = replies(2);
+		$client = new Provider\OpenAI\Client('k', $http);
+		$client->createChat('m')->setEffort(Effort::High)->setOptions(reasoning: $reasoning)->sendMessage('x');
+		Assert::same($expected, $http->lastPayload()['reasoning']);
+		$client->createChat('m')->setOptions(reasoning: $reasoning)->setEffort(Effort::High)->sendMessage('x');
+		Assert::same($expected, $http->lastPayload()['reasoning']);
+	}
+});

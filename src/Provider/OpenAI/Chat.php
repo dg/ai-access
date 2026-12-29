@@ -35,7 +35,7 @@ final class Chat extends AIAccess\Chat\Chat
 
 	/**
 	 * Sets options specific to this OpenAI chat session. Options win over what the dedicated
-	 * setters build: a format in $text overrides setResponseSchema(), $reasoning overrides setEffort().
+	 * setters build: a format in $text overrides setResponseSchema(), an effort in $reasoning setEffort().
 	 * @param  ?int  $maxOutputTokens  An upper bound for tokens in the response (minimum 16).
 	 * @param  ?float  $temperature  Sampling temperature (0–2). Rejected by GPT-5.1 and later unless reasoning effort is none.
 	 * @param  ?float  $topP  Nucleus sampling parameter. Same restriction as temperature.
@@ -187,8 +187,10 @@ final class Chat extends AIAccess\Chat\Chat
 			$payload['tool_choice'] = ['type' => 'function', 'name' => $this->toolChoice];
 		}
 
+		$payload = [...$payload, ...$this->options];
+
 		if ($this->effort !== null) {
-			$payload['reasoning']['effort'] = match ($this->effort) {
+			$payload['reasoning']['effort'] ??= match ($this->effort) {
 				Effort::None => 'none',
 				Effort::Low => 'low',
 				Effort::Medium => 'medium',
@@ -197,8 +199,6 @@ final class Chat extends AIAccess\Chat\Chat
 				Effort::Max => 'max',
 			};
 		}
-
-		$payload = [...$payload, ...$this->options];
 
 		if (($schema = $this->getSentSchema()) !== null) {
 			$payload['text']['format'] = [
