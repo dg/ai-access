@@ -7,6 +7,8 @@
 
 namespace AIAccess\Http;
 
+use function strlen;
+
 
 /**
  * Cuts a byte stream into server-sent events.
@@ -22,6 +24,7 @@ final class SseStream
 	private string $buffer = '';
 	private bool $crPending = false;
 	private bool $fresh = true;
+	private string $start = '';
 
 
 	/**
@@ -48,7 +51,7 @@ final class SseStream
 		});
 
 		if (!$stopped && ($event = $self->close()) !== null) {
-			$onEvent($event['event'], $event['data']);
+			$stopped = !$onEvent($event['event'], $event['data']);
 		}
 		return $stopped;
 	}
@@ -60,9 +63,15 @@ final class SseStream
 	 */
 	public function feed(string $chunk): array
 	{
-		if ($this->fresh && $chunk !== '') {
-			// the spec allows one leading BOM; it must not become part of the first field name
-			$chunk = str_starts_with($chunk, "\u{FEFF}") ? substr($chunk, 3) : $chunk;
+		if ($this->fresh) {
+			// the spec allows one leading BOM; it must not become part of the first field name,
+			// and it may come torn between chunks as well
+			$this->start .= $chunk;
+			if (strlen($this->start) < 3 && str_starts_with("\u{FEFF}", $this->start)) {
+				return [];
+			}
+			$chunk = str_starts_with($this->start, "\u{FEFF}") ? substr($this->start, 3) : $this->start;
+			$this->start = '';
 			$this->fresh = false;
 		}
 
@@ -76,13 +85,15 @@ final class SseStream
 			$chunk = substr($chunk, 0, -1);
 			$this->crPending = true;
 		}
+		$offset = max(0, strlen($this->buffer) - 1); // what is buffered holds no blank line, only maybe its first half
 		$this->buffer .= str_replace(["\r\n", "\r"], "\n", $chunk);
 
 		$events = [];
 		// an event ends with a blank line
-		while (($pos = strpos($this->buffer, "\n\n")) !== false) {
+		while (($pos = strpos($this->buffer, "\n\n", $offset)) !== false) {
 			$block = substr($this->buffer, 0, $pos);
 			$this->buffer = substr($this->buffer, $pos + 2);
+			$offset = 0;
 			if ($event = $this->parse($block)) {
 				$events[] = $event;
 			}

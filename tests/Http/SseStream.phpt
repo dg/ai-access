@@ -127,3 +127,41 @@ test('close() with nothing buffered is quiet', function () {
 
 	Assert::null($sse->close());
 });
+
+
+test('a BOM torn between chunks is skipped too, and what only looks like one is kept', function () {
+	foreach ([
+		["\xEF", "\xBB\xBFdata: first\n\n"],
+		["\xEF\xBB", "\xBFdata: first\n\n"],
+		["\xEF", "\xBB", "\xBF", "data: first\n\n"],
+	] as $chunks) {
+		$sse = new SseStream;
+		$events = array_merge(...array_map($sse->feed(...), $chunks));
+		Assert::same([['event' => null, 'data' => 'first']], $events);
+	}
+
+	$sse = new SseStream;
+	Assert::same([], $sse->feed("\xEF"));
+	Assert::same([['event' => null, 'data' => 'x']], $sse->feed("x: y\ndata: x\n\n"));
+});
+
+
+test('stopping at the last event counts, with the final blank line and without it', function () {
+	foreach (["data: last\n\n", "data: last\n", 'data: last'] as $body) {
+		Assert::true(SseStream::consume(function (Closure $onChunk) use ($body): void {
+			$onChunk($body);
+		}, fn() => false));
+	}
+
+	Assert::false(SseStream::consume(function (Closure $onChunk): void {
+		$onChunk('data: last');
+	}, fn() => true));
+});
+
+
+test('a blank line torn between chunks still ends the event', function () {
+	$sse = new SseStream;
+	Assert::same([], $sse->feed("data: one\n"));
+	Assert::same(['one', 'two'], array_column($sse->feed("\ndata: two\n\ndata: thr"), 'data'));
+	Assert::same(['three'], array_column($sse->feed("ee\n\n"), 'data'));
+});

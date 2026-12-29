@@ -77,3 +77,19 @@ test('an exception from the transport surfaces to the reader', function () {
 		'connection lost',
 	);
 });
+
+
+test('a line of any length is put together from its chunks, each of them searched once', function () {
+	$lines = iterator_to_array(JsonlStream::read(transport(["a\nb", 'c', "d\r", "\n\ne\nf", "\n"])));
+	Assert::same(['a', 'bcd', 'e', 'f'], $lines);
+
+	$measure = function (int $chunks): float {
+		$start = hrtime(true);
+		foreach (JsonlStream::read(transport([...array_fill(0, $chunks, str_repeat('a', 16_384)), "\n"])) as $line) {
+			Assert::same($chunks * 16_384, strlen($line));
+		}
+		return (hrtime(true) - $start) / 1e6;
+	};
+	$measure(16);
+	Assert::true($measure(2048) < 400); // 32 MB; about 10 ms, but 900 ms when every chunk searches from the start
+});

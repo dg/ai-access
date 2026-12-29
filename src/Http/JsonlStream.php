@@ -72,15 +72,17 @@ final class JsonlStream
 	 */
 	private function feed(string $chunk): array
 	{
-		$this->buffer .= $chunk;
 		$lines = [];
-		while (($pos = strpos($this->buffer, "\n")) !== false) {
-			$line = rtrim(substr($this->buffer, 0, $pos), "\r");
-			$this->buffer = substr($this->buffer, $pos + 1);
+		// only the new bytes are searched, a line with a picture comes in thousands of chunks
+		while (($pos = strpos($chunk, "\n")) !== false) {
+			$line = rtrim($this->buffer . substr($chunk, 0, $pos), "\r");
+			$this->buffer = '';
+			$chunk = substr($chunk, $pos + 1);
 			if ($line !== '') {
 				$lines[] = $line;
 			}
 		}
+		$this->buffer .= $chunk;
 		return $lines;
 	}
 
