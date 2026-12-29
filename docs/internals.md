@@ -440,8 +440,8 @@ because sampling parameters are dying: `temperature`/`top_p`/`top_k` are rejecte
 `none`), silently ignored by Gemini 3.6+ and by DeepSeek whenever thinking is on, which
 is its default. Each
 provider maps the enum in its own `buildPayload()`: `output_config.effort`,
-`reasoning.effort`, `thinkingConfig.thinkingLevel`, `thinking.reasoning_effort`,
-`reasoning_effort`.
+`reasoning.effort`, `thinkingConfig.thinkingLevel`, `reasoning_effort` (DeepSeek adds
+`thinking.type` beside it, and turns thinking off there).
 
 Two rules hold the design together. **Nothing is sent unless the user calls
 `setEffort()`** — provider defaults are never overwritten, which is why DeepSeek keeps

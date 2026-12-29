@@ -101,10 +101,12 @@ test('effort maps to the thinking parameter', function () {
 	$chat->setEffort(AIAccess\Chat\Effort::None);
 	$chat->sendMessage();
 	Assert::same(['type' => 'disabled'], $capturedPayload['thinking']);
+	Assert::hasNotKey('reasoning_effort', $capturedPayload);
 
 	$chat->setEffort(AIAccess\Chat\Effort::Low);
 	$chat->sendMessage();
-	Assert::same(['type' => 'enabled', 'reasoning_effort' => 'low'], $capturedPayload['thinking']);
+	Assert::same(['type' => 'enabled'], $capturedPayload['thinking']);
+	Assert::same('low', $capturedPayload['reasoning_effort']);
 });
 
 

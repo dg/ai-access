@@ -100,14 +100,15 @@ final class Chat extends OpenAICompatible\BaseChat
 
 	protected function amendPayload(array &$payload): void
 	{
-		if ($this->effort !== null) {
-			$payload['thinking'] = $this->effort === Effort::None
-				? ['type' => 'disabled']
-				: ['type' => 'enabled', 'reasoning_effort' => match ($this->effort) {
-					Effort::Low => 'low',
-					Effort::Medium, Effort::High => 'high',
-					Effort::XHigh, Effort::Max => 'max',
-				}];
+		if ($this->effort === Effort::None) {
+			$payload['thinking'] = ['type' => 'disabled'];
+		} elseif ($this->effort !== null) {
+			$payload['thinking'] = ['type' => 'enabled'];
+			$payload['reasoning_effort'] = match ($this->effort) {
+				Effort::Low => 'low',
+				Effort::Medium, Effort::High => 'high',
+				Effort::XHigh, Effort::Max => 'max',
+			};
 		}
 	}
 }
