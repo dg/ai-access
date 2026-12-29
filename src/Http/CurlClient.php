@@ -87,11 +87,21 @@ final class CurlClient implements Client
 			// whole, and a redirect body (redirects are not followed) is no answer at all
 			if (curl_getinfo($ch, CURLINFO_RESPONSE_CODE) >= 300) {
 				$errorBody .= $chunk;
-			} elseif ($onChunk($chunk) === false) {
-				$stopped = true;
-				return 0; // aborts the transfer
+				return strlen($chunk);
 			}
-			return strlen($chunk);
+
+			$returned = false;
+			try {
+				$stopped = $onChunk($chunk) === false;
+				$returned = true;
+			} finally {
+				if (!$returned) {
+					// an exception, or the end of the Fiber that waited for the next chunk; before PHP 8.6
+					// cURL would read the rest of the answer first, so the transfer is left to time out
+					curl_setopt($ch, CURLOPT_TIMEOUT_MS, 1);
+				}
+			}
+			return $stopped ? 0 : strlen($chunk); // 0 aborts the transfer
 		});
 
 		if (curl_exec($ch) === false && !$stopped) {

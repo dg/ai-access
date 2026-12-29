@@ -369,3 +369,30 @@ test('a broken JSON body does not hide the status of an error', function () {
 	Assert::same('5', $response->getHeader('retry-after'));
 	Assert::same('{"error":', $response->getData());
 });
+
+
+test('a consumer that throws ends the transfer', function () {
+	CurlMocker::$streamChunks = ['one', 'two', 'three'];
+
+	$received = [];
+	$onChunk = function (string $chunk) use (&$received) {
+		$received[] = $chunk;
+		throw new RuntimeException('enough');
+	};
+	Assert::exception(
+		fn() => (new CurlClient)->fetch('https://api.example.com/stream', ['q' => 1], onChunk: $onChunk),
+		RuntimeException::class,
+		'enough',
+	);
+	Assert::same(['one'], $received);
+	Assert::same(1, CurlMocker::$options[CURLOPT_TIMEOUT_MS]); // the real cURL goes on until it is told to stop
+});
+
+
+test('a stream that is read normally keeps its timeouts', function () {
+	CurlMocker::$streamChunks = ['one', 'two'];
+	(new CurlClient)->fetch('https://api.example.com/stream', ['q' => 1], onChunk: fn() => null);
+
+	Assert::same(0, CurlMocker::$options[CURLOPT_TIMEOUT]);
+	Assert::hasNotKey(CURLOPT_TIMEOUT_MS, CurlMocker::$options);
+});

@@ -92,6 +92,10 @@ Facts that surprise:
 - **Returning false from the callback aborts the transfer**, which curl reports as a
   write error. That is indistinguishable from a real one at the errno level, so the
   intent has to be tracked separately or an intentional stop becomes an exception.
+- **Leaving the callback any other way does not abort it.** After an exception, or when
+  the Fiber waiting in it is destroyed, PHP before 8.6 lets curl read the answer to its
+  end, minutes of it, all paid (measured on 8.3 to 8.5). The callback therefore sets
+  a timeout of 1 ms on its way out, the one thing that still reaches the transfer.
 - **A stream is bounded by silence, not by total time.** A plain request is capped as a
   whole; a streaming one sets no total cap and gives up only when nothing arrives for the
   request timeout. A long answer legitimately streams for minutes, and killing it at a
