@@ -80,11 +80,25 @@ final class BatchResponse implements AIAccess\Batch\Response
 			$customId = is_string($key) || is_int($key) ? (string) $key : (string) $index;
 			yield $customId => match (true) {
 				isset($item['error']) => Result::failed($customId, $item['error']['message'] ?? 'Request failed'),
-				is_array($item['response'] ?? null) => Result::answered($customId, (new ChatResponse($item['response']))->getMessage()),
+				is_array($item['response'] ?? null) => self::createResult($customId, new ChatResponse($item['response'])),
 				// dropping it would lose the request without a trace
 				default => Result::failed($customId, 'The response carries neither a result nor an error.'),
 			};
 		}
+	}
+
+
+	/**
+	 * An answer without any content, such as a picture stopped by a filter, would read as a successful blank.
+	 */
+	private static function createResult(string $customId, ChatResponse $response): Result
+	{
+		$message = $response->getMessage();
+		if ($response->getText() !== '' || $message->getMedia() || $response->getToolCalls()) {
+			return Result::answered($customId, $message);
+		}
+		$reason = $response->getRawFinishReason();
+		return Result::failed($customId, 'No content in the response' . (is_string($reason) ? ", finish reason $reason" : '') . '.');
 	}
 
 

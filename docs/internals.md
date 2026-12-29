@@ -418,7 +418,8 @@ simply more parts. What genuinely differs per provider is worth knowing:
   for, and Gemini's comes from `inlineData.mimeType`.
 - **A 200 without a picture is an error**, not an empty answer: an image line that parses
   to no media becomes a `Result` carrying an error, because an empty `Message` under a
-  custom id reads like a successful blank.
+  custom id reads like a successful blank. Gemini does not say which request was for
+  a picture, so there every answer without content is an error, with its finish reason.
 - **Gemini has no image endpoint**, so an image batch is an ordinary
   `:batchGenerateContent` job with `responseModalities: ["IMAGE"]` in each request.
   Google's newer Interactions API is the recommended path for pictures but **has no

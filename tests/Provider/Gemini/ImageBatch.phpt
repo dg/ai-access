@@ -98,3 +98,25 @@ test('the finished job hands the pictures over as messages', function () {
 	Assert::same('image/jpeg', $media[0]->getMimeType());
 	Assert::same('Prompt was blocked', $results['broken']->error);
 });
+
+
+test('an answer without content is a failure that says why, not a blank success', function () {
+	$answer = fn(string $key, array $candidate) => ['metadata' => ['key' => $key], 'response' => ['candidates' => [$candidate]]];
+	$image = fn(string $data, array $more = []) => ['inlineData' => ['mimeType' => 'image/png', 'data' => $data]] + $more;
+	$job = new AIAccess\Provider\Gemini\BatchResponse(new Client('key', new FakeHttpClient), [
+		'metadata' => ['state' => 'BATCH_STATE_SUCCEEDED'],
+		'response' => ['inlinedResponses' => ['inlinedResponses' => [
+			$answer('blocked', ['finishReason' => 'IMAGE_SAFETY']),
+			$answer('broken', ['content' => ['parts' => [$image('!')]]]),
+			$answer('draft', ['content' => ['parts' => [$image(base64_encode('draft'), ['thought' => true])]], 'finishReason' => 'STOP']),
+			$answer('mixed', ['content' => ['parts' => [['text' => 'Here it is'], $image('!')]], 'finishReason' => 'STOP']),
+		]]],
+	]);
+	$results = iterator_to_array($job->getResults());
+
+	Assert::same('No content in the response, finish reason IMAGE_SAFETY.', $results['blocked']->error);
+	Assert::same('No content in the response.', $results['broken']->error);
+	Assert::same('No content in the response, finish reason STOP.', $results['draft']->error);
+	Assert::null($results['mixed']->error);
+	Assert::same('Here it is', $results['mixed']->message->getText());
+});
