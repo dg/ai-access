@@ -171,7 +171,7 @@ final class Chat extends AIAccess\Chat\Chat
 				'type' => 'function',
 				'name' => $tool->name,
 				'description' => $tool->description,
-				'parameters' => $tool->parameters ?: ['type' => 'object', 'properties' => new \stdClass],
+				'parameters' => $tool->parameters ?: AIAccess\Helpers::createEmptySchema($tool->strict),
 				'strict' => $tool->strict,
 			];
 		}

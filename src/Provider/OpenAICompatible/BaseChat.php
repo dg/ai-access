@@ -123,7 +123,7 @@ abstract class BaseChat extends AIAccess\Chat\Chat
 				'function' => array_filter([
 					'name' => $tool->name,
 					'description' => $tool->description,
-					'parameters' => $tool->parameters ?: ['type' => 'object', 'properties' => new \stdClass],
+					'parameters' => $tool->parameters ?: AIAccess\Helpers::createEmptySchema($tool->strict),
 					'strict' => $tool->strict ?: null,
 				], fn($value) => $value !== null),
 			];

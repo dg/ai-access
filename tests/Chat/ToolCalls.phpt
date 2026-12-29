@@ -223,3 +223,22 @@ test('arguments that are not valid JSON are reported, not thrown', function () {
 	Assert::same([], $call->arguments);
 	Assert::contains('not valid JSON', (string) $call->argumentsError);
 });
+
+
+test('a strict tool without parameters forbids the additional ones, as the strict mode demands', function () use ($clients) {
+	foreach (['openai' => [], 'grok' => ['function']] as $name => $path) {
+		foreach ([true, false] as $strict) {
+			$http = (new FakeHttpClient)->queue(fixture($name . '/chat'));
+			$chat = $clients[$name]($http)->createChat('model');
+			$chat->addTool(new Tool('now', 'Time.', strict: $strict))->sendMessage('Time?');
+
+			$tool = $http->lastPayload()['tools'][0];
+			$parameters = ($path ? $tool['function'] : $tool)['parameters'];
+			Assert::same(
+				'{"type":"object","properties":{}' . ($strict ? ',"additionalProperties":false' : '') . '}',
+				json_encode($parameters),
+				$name,
+			);
+		}
+	}
+});

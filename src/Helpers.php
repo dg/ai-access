@@ -106,6 +106,16 @@ final class Helpers
 
 
 	/**
+	 * JSON Schema of a tool without parameters.
+	 * @return mixed[]
+	 */
+	public static function createEmptySchema(bool $strict): array
+	{
+		return ['type' => 'object', 'properties' => new \stdClass] + ($strict ? ['additionalProperties' => false] : []);
+	}
+
+
+	/**
 	 * Validates tool arguments against a Nette schema. A mismatch is the model's mistake to
 	 * correct, hence the message instead of an exception.
 	 * @param  mixed[]  $arguments
