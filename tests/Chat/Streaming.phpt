@@ -333,6 +333,16 @@ test('reasoning is streamed apart from the answer', function () {
 });
 
 
+test('cancelling a stream that has failed is quiet, the failure stays', function () {
+	$http = (new FakeHttpClient)->queueStreamError(['error' => ['message' => 'slow down']], 429);
+	$stream = (new AIAccess\Provider\Grok\Client('key', $http))->createChat('m')->sendMessageStream('Hi');
+
+	Assert::exception(fn() => $stream->getResponse(), AIAccess\ApiException::class, 'slow down', 429);
+	$stream->cancel();
+	Assert::exception(fn() => $stream->getText(), AIAccess\ApiException::class, 'slow down', 429);
+});
+
+
 test('a redirect is an error, not an empty answer', function () {
 	$http = new FakeHttpClient;
 	$clients = [new AIAccess\Provider\OpenAICompatible\Client('key', 'https://example.com/', $http)];

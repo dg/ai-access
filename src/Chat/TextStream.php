@@ -106,7 +106,7 @@ final class TextStream implements \IteratorAggregate
 	 */
 	public function cancel(): void
 	{
-		if ($this->response !== null || $this->fiber === null) {
+		if ($this->response !== null || $this->fiber === null || $this->failure !== null) {
 			return; // nothing sent yet, or already finished
 		}
 
