@@ -243,6 +243,11 @@ invariants of the loop:
   no-dangling-call reason as cancellation.
 - `Chat::getTotalUsage()` sums every round, because `Response::getUsage()` from the last
   one says little about what the exchange cost.
+- **The counts of `Usage` keep the meaning the provider gives them**, and that differs:
+  Gemini and Grok report the reasoning beside the output and Claude the cached tokens
+  beside the input, while with OpenAI and DeepSeek both are inside. Only
+  `getTotalTokens()` is comparable, because it takes the total the provider reports; Claude
+  reports none, so there it is added up.
 
 A `Message` holds a **list of `Part`s** (`TextPart`, `ReasoningPart`, and `Media`),
 plus a `Role`. A plain string becomes one `TextPart`, so `addMessage('hi', Role::User)`

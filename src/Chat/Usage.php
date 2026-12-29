@@ -7,6 +7,8 @@
 
 namespace AIAccess\Chat;
 
+use AIAccess\Helpers;
+
 
 final readonly class Usage
 {
@@ -18,15 +20,19 @@ final readonly class Usage
 		public ?int $cacheWriteTokens = null,
 		/** @var mixed[] */
 		public array $raw = [],
+		/** as the provider reports it; without it the total is the input and the output */
+		private ?int $totalTokens = null,
 	) {
 	}
 
 
+	/**
+	 * All the tokens spent. The other counts cannot be simply added up, because one provider holds
+	 * the reasoning or the cached tokens in the output and the input, and another beside them.
+	 */
 	public function getTotalTokens(): ?int
 	{
-		return $this->inputTokens === null && $this->outputTokens === null
-			? null
-			: ($this->inputTokens ?? 0) + ($this->outputTokens ?? 0);
+		return $this->totalTokens ?? Helpers::sumOrNull($this->inputTokens, $this->outputTokens);
 	}
 
 
@@ -36,13 +42,13 @@ final readonly class Usage
 	 */
 	public function add(self $other): self
 	{
-		$sum = fn(?int $a, ?int $b) => $a === null && $b === null ? null : ($a ?? 0) + ($b ?? 0);
 		return new self(
-			inputTokens: $sum($this->inputTokens, $other->inputTokens),
-			outputTokens: $sum($this->outputTokens, $other->outputTokens),
-			reasoningTokens: $sum($this->reasoningTokens, $other->reasoningTokens),
-			cacheReadTokens: $sum($this->cacheReadTokens, $other->cacheReadTokens),
-			cacheWriteTokens: $sum($this->cacheWriteTokens, $other->cacheWriteTokens),
+			inputTokens: Helpers::sumOrNull($this->inputTokens, $other->inputTokens),
+			outputTokens: Helpers::sumOrNull($this->outputTokens, $other->outputTokens),
+			reasoningTokens: Helpers::sumOrNull($this->reasoningTokens, $other->reasoningTokens),
+			cacheReadTokens: Helpers::sumOrNull($this->cacheReadTokens, $other->cacheReadTokens),
+			cacheWriteTokens: Helpers::sumOrNull($this->cacheWriteTokens, $other->cacheWriteTokens),
+			totalTokens: Helpers::sumOrNull($this->getTotalTokens(), $other->getTotalTokens()),
 		);
 	}
 }

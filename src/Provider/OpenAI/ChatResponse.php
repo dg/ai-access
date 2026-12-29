@@ -117,6 +117,7 @@ final class ChatResponse implements Chat\Response
 				cacheReadTokens: Helpers::intOrNull($usage['input_tokens_details']['cached_tokens'] ?? null),
 				cacheWriteTokens: Helpers::intOrNull($usage['input_tokens_details']['cache_write_tokens'] ?? null),
 				raw: $usage,
+				totalTokens: Helpers::intOrNull($usage['total_tokens'] ?? null),
 			)
 			: null;
 	}

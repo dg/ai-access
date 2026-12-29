@@ -115,6 +115,7 @@ final class ChatResponse implements Chat\Response
 				reasoningTokens: Helpers::intOrNull($usage['thoughtsTokenCount'] ?? null),
 				cacheReadTokens: Helpers::intOrNull($usage['cachedContentTokenCount'] ?? null),
 				raw: $usage,
+				totalTokens: Helpers::intOrNull($usage['totalTokenCount'] ?? null),
 			)
 			: null;
 	}

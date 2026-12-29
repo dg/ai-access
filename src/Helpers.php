@@ -201,6 +201,16 @@ final class Helpers
 	}
 
 
+	/**
+	 * Adds up the known counts, null means that none of them is.
+	 */
+	public static function sumOrNull(?int ...$counts): ?int
+	{
+		$known = array_filter($counts, is_int(...));
+		return $known ? array_sum($known) : null;
+	}
+
+
 	public static function expectString(mixed $value, string $what): string
 	{
 		return is_string($value)

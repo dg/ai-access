@@ -145,6 +145,7 @@ abstract class BaseChatResponse implements Chat\Response
 				reasoningTokens: Helpers::intOrNull($usage['completion_tokens_details']['reasoning_tokens'] ?? null),
 				cacheReadTokens: Helpers::intOrNull($this->readCachedTokens($usage)),
 				raw: $usage,
+				totalTokens: Helpers::intOrNull($usage['total_tokens'] ?? null),
 			)
 			: null;
 	}

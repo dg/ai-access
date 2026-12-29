@@ -73,16 +73,24 @@ final class ChatResponse implements Chat\Response
 	public function getUsage(): ?Chat\Usage
 	{
 		$usage = $this->rawResponse['usage'] ?? null;
-		return is_array($usage)
-			? new Chat\Usage(
-				inputTokens: Helpers::intOrNull($usage['input_tokens'] ?? null),
-				outputTokens: Helpers::intOrNull($usage['output_tokens'] ?? null),
-				reasoningTokens: Helpers::intOrNull($usage['output_tokens_details']['thinking_tokens'] ?? null),
-				cacheReadTokens: Helpers::intOrNull($usage['cache_read_input_tokens'] ?? null),
-				cacheWriteTokens: Helpers::intOrNull($usage['cache_creation_input_tokens'] ?? null),
-				raw: $usage,
-			)
-			: null;
+		if (!is_array($usage)) {
+			return null;
+		}
+
+		$input = Helpers::intOrNull($usage['input_tokens'] ?? null);
+		$output = Helpers::intOrNull($usage['output_tokens'] ?? null);
+		$cacheRead = Helpers::intOrNull($usage['cache_read_input_tokens'] ?? null);
+		$cacheWrite = Helpers::intOrNull($usage['cache_creation_input_tokens'] ?? null);
+		return new Chat\Usage(
+			inputTokens: $input,
+			outputTokens: $output,
+			reasoningTokens: Helpers::intOrNull($usage['output_tokens_details']['thinking_tokens'] ?? null),
+			cacheReadTokens: $cacheRead,
+			cacheWriteTokens: $cacheWrite,
+			raw: $usage,
+			// no total is reported, and the input is without the cache
+			totalTokens: Helpers::sumOrNull($input, $output, $cacheRead, $cacheWrite),
+		);
 	}
 
 
