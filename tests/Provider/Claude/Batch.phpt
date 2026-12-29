@@ -4,6 +4,7 @@ use AIAccess\Chat\Role;
 use AIAccess\LogicException;
 use AIAccess\Provider\Claude\{Batch, Client};
 use Tester\Assert;
+use Tests\Support\FakeHttpClient;
 
 require __DIR__ . '/../../bootstrap.php';
 
@@ -59,4 +60,20 @@ test('each chat becomes one request carrying the payload it would send live', fu
 	Assert::same($chat1->buildPayload(), $capturedPayload['requests'][0]['params']);
 	Assert::same('Another message', $capturedPayload['requests'][1]['params']['messages'][0]['content']);
 	Assert::same('batch-123456', $response->getId());
+});
+
+
+test('a custom id made of digits stays a string on the way out and back', function () {
+	$http = (new FakeHttpClient)->queue(['id' => 'batch', 'processing_status' => 'in_progress']);
+	$client = new Client('key', $http);
+	$batch = $client->createBatch();
+	foreach (['0', '42', '0042'] as $id) {
+		$batch->addChat($id, 'claude-sonnet-5')->addMessage('x', Role::User);
+	}
+	$batch->submit();
+	Assert::same(['0', '42', '0042'], array_column($http->lastPayload()['requests'], 'custom_id'));
+
+	$http->queueStream([json_encode(['custom_id' => 42, 'result' => ['type' => 'expired']]) . "\n"]);
+	$job = new AIAccess\Provider\Claude\BatchResponse($client, ['processing_status' => 'ended', 'results_url' => 'https://example.com/r']);
+	Assert::same('42', $job->getResults()->current()->customId);
 });

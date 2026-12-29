@@ -125,7 +125,7 @@ final class Client implements AIAccess\Chat\Service, AIAccess\Embedding\Service,
 				// a nested request repeats the model even though the endpoint carries it,
 				// the same way countTokens has to
 				'request' => ['model' => "models/$model"] + $payload,
-				'metadata' => ['key' => $customId],
+				'metadata' => ['key' => (string) $customId], // digits alone are an integer as an array key
 			];
 		}
 

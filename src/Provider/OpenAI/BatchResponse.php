@@ -9,7 +9,7 @@ namespace AIAccess\Provider\OpenAI;
 
 use AIAccess;
 use AIAccess\Batch\{Result, Status};
-use function is_array, is_string;
+use function is_array, is_int, is_string;
 
 
 /**
@@ -121,9 +121,10 @@ final readonly class BatchResponse implements AIAccess\Batch\Response
 	{
 		$data = AIAccess\Helpers::decodeJson($line);
 		$customId = $data['custom_id'] ?? null;
-		if (!is_string($customId)) {
+		if (!is_string($customId) && !is_int($customId)) {
 			return null;
 		}
+		$customId = (string) $customId;
 
 		$body = $data['response']['body'] ?? null;
 		// a 200 is not proof of success: generation fails inside the body here just as it does live

@@ -9,7 +9,7 @@ namespace AIAccess\Provider\Gemini;
 
 use AIAccess;
 use AIAccess\Batch\{Result, Status};
-use function is_array, is_string;
+use function is_array, is_int, is_string;
 
 
 /**
@@ -77,7 +77,7 @@ final class BatchResponse implements AIAccess\Batch\Response
 
 		foreach ($this->batchData['response']['inlinedResponses']['inlinedResponses'] ?? [] as $index => $item) {
 			$key = $item['metadata']['key'] ?? null;
-			$customId = is_string($key) ? $key : (string) $index;
+			$customId = is_string($key) || is_int($key) ? (string) $key : (string) $index;
 			yield $customId => match (true) {
 				isset($item['error']) => Result::failed($customId, $item['error']['message'] ?? 'Request failed'),
 				is_array($item['response'] ?? null) => Result::answered($customId, (new ChatResponse($item['response']))->getMessage()),

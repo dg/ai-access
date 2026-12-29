@@ -9,7 +9,7 @@ namespace AIAccess\Provider\Claude;
 
 use AIAccess;
 use AIAccess\Batch\{Result, Status};
-use function is_array, is_string;
+use function is_array, is_int, is_string;
 
 
 /**
@@ -103,9 +103,10 @@ final readonly class BatchResponse implements AIAccess\Batch\Response
 	{
 		$data = AIAccess\Helpers::decodeJson($line);
 		$customId = $data['custom_id'] ?? null;
-		if (!is_string($customId)) {
+		if (!is_string($customId) && !is_int($customId)) {
 			return null;
 		}
+		$customId = (string) $customId;
 
 		$result = $data['result'] ?? [];
 		if (($result['type'] ?? null) === 'succeeded' && is_array($result['message'] ?? null)) {

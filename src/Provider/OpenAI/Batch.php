@@ -107,7 +107,7 @@ final class Batch implements AIAccess\Batch\Batch
 	{
 		foreach ($this->requests as $customId => $request) {
 			yield AIAccess\Helpers::encodeJson([
-				'custom_id' => $customId,
+				'custom_id' => (string) $customId, // digits alone are an integer as an array key
 				'method' => 'POST',
 				'url' => $this->urlOf($request),
 				'body' => $request->buildPayload(),

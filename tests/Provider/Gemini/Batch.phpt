@@ -235,3 +235,27 @@ test('an id works with or without the batches/ prefix', function () {
 	Assert::same($bare, $http->lastRequest()['url']);
 	Assert::contains('/batches/abc', $bare);
 });
+
+
+test('a custom id made of digits stays a string on the way out and back', function () {
+	$http = (new FakeHttpClient)->queue(['name' => 'batches/abc']);
+	$client = new Client('key', $http);
+	$batch = $client->createBatch();
+	foreach (['0', '42', '0042'] as $id) {
+		$batch->addChat($id, 'gemini-3.5-flash-lite')->addMessage('x', Role::User);
+	}
+	$batch->submit();
+	$requests = $http->lastPayload()['batch']['inputConfig']['requests']['requests'];
+	Assert::same(['0', '42', '0042'], array_map(fn($request) => $request['metadata']['key'], $requests));
+
+	$answer = fn(mixed $key) => ['metadata' => ['key' => $key], 'error' => ['message' => 'x']];
+	$job = new AIAccess\Provider\Gemini\BatchResponse($client, [
+		'metadata' => ['state' => 'BATCH_STATE_SUCCEEDED'],
+		'response' => ['inlinedResponses' => ['inlinedResponses' => [$answer(42), $answer('0')]]],
+	]);
+	$ids = [];
+	foreach ($job->getResults() as $result) {
+		$ids[] = $result->customId;
+	}
+	Assert::same(['42', '0'], $ids);
+});

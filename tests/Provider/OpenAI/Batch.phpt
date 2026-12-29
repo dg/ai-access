@@ -74,3 +74,26 @@ test('one input file is one model', function () {
 		"A batch runs on a single model, got 'gpt-5.6-luna' and 'gpt-5.1'.",
 	);
 });
+
+
+test('a custom id made of digits stays a string on the way out and back', function () {
+	$http = (new FakeHttpClient)->queue(['id' => 'file'])->queue(['id' => 'batch', 'status' => 'validating']);
+	$client = new Client('key', $http);
+	$batch = $client->createBatch();
+	foreach (['0', '42', '0042'] as $id) {
+		$batch->addChat($id, 'gpt-5.6-luna')->addMessage('x', Role::User);
+	}
+	$batch->submit();
+	$ids = array_map(fn(string $line) => json_decode($line)->custom_id, explode("\n", trim($http->uploads[0]['file'])));
+	Assert::same(['0', '42', '0042'], $ids);
+
+	// a job sent by an older version has its ids as numbers
+	$line = fn(mixed $id) => json_encode(['custom_id' => $id, 'response' => ['status_code' => 500]]) . "\n";
+	$http->queueStream([$line(42) . $line('0')]);
+	$job = new AIAccess\Provider\OpenAI\BatchResponse($client, ['id' => 'b', 'status' => 'completed', 'output_file_id' => 'f']);
+	$ids = [];
+	foreach ($job->getResults() as $result) {
+		$ids[] = $result->customId;
+	}
+	Assert::same(['42', '0'], $ids);
+});

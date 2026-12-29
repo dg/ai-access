@@ -45,7 +45,7 @@ final class Batch implements AIAccess\Batch\Batch
 		$requests = [];
 		foreach ($this->chats as $customId => $chat) {
 			$requests[] = [
-				'custom_id' => $customId,
+				'custom_id' => (string) $customId, // digits alone are an integer as an array key
 				'params' => $chat->buildPayload(),
 			];
 		}
