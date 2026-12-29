@@ -53,8 +53,8 @@ final class BatchResponse implements AIAccess\Batch\Response
 	 */
 	public function getResults(): \Generator
 	{
-		// a cancelled or expired job keeps the requests it managed to finish, and they are
-		// paid for, so only a job still running has nothing to hand over
+		// a job still running has nothing to hand over yet; a cancelled or expired one comes
+		// without answers, even those it managed to finish
 		if ($this->getStatus() === Status::InProgress) {
 			return;
 		}

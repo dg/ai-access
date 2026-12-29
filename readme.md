@@ -557,15 +557,16 @@ if ($batch->getStatus() !== Status::InProgress) {
 }
 ```
 
-A job still running is the only one with nothing to hand over: a cancelled or
-expired one still gives you the requests it finished before it stopped, and you
-have paid for those. Results are read as they arrive rather than collected first,
+A job still running has nothing to hand over yet. A cancelled or expired one still
+gives you the requests it finished before it stopped, and you have paid for those;
+only Gemini keeps none of them. Results are read as they arrive rather than collected first,
 so a job of any size costs the memory of one item. Each carries either the answer or the reason that
 single request failed; one bad request never sinks the batch. Nothing is kept, so
 reading a second time downloads a second time. If you would rather have them all
 at once, that is `iterator_to_array()` and your decision.
 
-`listBatches()` and `cancelBatch()` complete the toolkit. Listing reads the same way
+`listBatches()` and `cancelBatch()` complete the toolkit. Cancel only a job that still
+runs: Gemini cancels a finished one too and throws its answers away. Listing reads the same way
 as the results, one job at a time, and fetches further pages only as you reach them,
 so a hundred jobs are one `foreach` and stopping early stops the requests.
 

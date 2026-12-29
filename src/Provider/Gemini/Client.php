@@ -163,6 +163,9 @@ final class Client implements AIAccess\Chat\Service, AIAccess\Embedding\Service,
 	}
 
 
+	/**
+	 * Gemini cancels a finished job too and throws its answers away, so check the status first.
+	 */
 	public function cancelBatch(string $id): bool
 	{
 		// the endpoint answers with an empty body, so anything but an exception is a success;
