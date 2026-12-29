@@ -306,7 +306,7 @@ final class Client implements AIAccess\Chat\Service, AIAccess\Embedding\Service,
 	{
 		$data = $response->getData();
 
-		if ($response->getStatusCode() >= 400) {
+		if ($response->getStatusCode() >= 300) {
 			$errorMessage = $data['error']['message'] ?? "Gemini API error (HTTP {$response->getStatusCode()})";
 			throw new AIAccess\ApiException($errorMessage, $response->getStatusCode());
 		}
@@ -333,7 +333,7 @@ final class Client implements AIAccess\Chat\Service, AIAccess\Embedding\Service,
 			['x-goog-api-key' => $this->apiKey],
 			onChunk: $onChunk,
 		);
-		if ($response->getStatusCode() >= 400) {
+		if ($response->getStatusCode() >= 300) {
 			$data = $response->getData();
 			throw new AIAccess\ApiException(
 				$data['error']['message'] ?? "Gemini API error (HTTP {$response->getStatusCode()})",

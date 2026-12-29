@@ -87,7 +87,8 @@ Facts that surprise:
   call. Measured, because it is easy to state backwards.
 - **A streamed error is not a stream.** The status is known once the headers are in, so
   a 4xx body is collected whole into the `Response` and the callback never sees it —
-  otherwise every provider would have to detect "this SSE is actually JSON".
+  otherwise every provider would have to detect "this SSE is actually JSON". A 3xx body is
+  held back the same way.
 - **Returning false from the callback aborts the transfer**, which curl reports as a
   write error. That is indistinguishable from a real one at the errno level, so the
   intent has to be tracked separately or an intentional stop becomes an exception.
@@ -105,10 +106,12 @@ Facts that surprise:
   `application/json`/`+json`, so a non-JSON body arrives as a raw string and `callApi()`
   turns that into `CommunicationException`. The exception is an error status (≥400): its
   body is decoded whenever it is valid JSON, whatever the content type says (OpenAI sends
-  JSON errors as `text/plain`). Bodies that are legitimately not JSON, i.e.
+  JSON errors as `text/plain`), and stays a string when it is not, because the status and
+  `Retry-After` must survive a broken body. Bodies that are legitimately not JSON, i.e.
   batch result files, do not go through `callApi()` at all but through `streamLines()`.
-- Errors: HTTP ≥400 → `ApiException` (message from `data.error.message`), duplicated in
-  every `callApi`; transport and JSON-decoding failures → `CommunicationException`.
+- Errors: HTTP ≥300 → `ApiException` (message from `data.error.message`), duplicated in
+  every `callApi`; redirects are not followed, and one taken for a success would read as
+  an empty answer. Transport and JSON-decoding failures → `CommunicationException`.
   Both under `ServiceException`; `LogicException` is client misuse. **OpenAI can fail
   inside HTTP 200**: `status: failed` carries a top-level `error`, which
   `Chat::generateResponse()` turns into an `ApiException`.

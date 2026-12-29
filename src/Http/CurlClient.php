@@ -199,12 +199,13 @@ final class CurlClient implements Client
 		$headers = substr($response, 0, $headerSize);
 		$data = substr($response, $headerSize);
 		$contentType = curl_getinfo($ch, CURLINFO_CONTENT_TYPE) ?: '';
-		if ($data !== '' && preg_match('~^application/json|\+json~', $contentType)) {
-			$data = Helpers::decodeJson($data);
-		} elseif ($data !== '' && $httpCode >= 400) {
-			// some APIs send a JSON error under text/plain, so the body is tried as JSON anyway
+		if ($data !== '' && $httpCode >= 400) {
+			// the status says enough, so a broken body must not hide it; and some APIs send
+			// a JSON error under text/plain, so the body is tried as JSON whatever its type
 			$decoded = json_decode($data, associative: true);
 			$data = is_array($decoded) ? $decoded : $data;
+		} elseif ($data !== '' && preg_match('~^application/json|\+json~', $contentType)) {
+			$data = Helpers::decodeJson($data);
 		}
 
 		return new Response($httpCode, $this->parseHeaders($headers), $data);

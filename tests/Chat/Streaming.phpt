@@ -331,3 +331,31 @@ test('reasoning is streamed apart from the answer', function () {
 	Assert::type('string', $reasoning);
 	Assert::notContains($reasoning, $text);
 });
+
+
+test('a redirect is an error, not an empty answer', function () {
+	$http = new FakeHttpClient;
+	$clients = [new AIAccess\Provider\OpenAICompatible\Client('key', 'https://example.com/', $http)];
+	foreach (['OpenAI', 'Claude', 'Gemini', 'Grok', 'DeepSeek'] as $provider) {
+		$class = "AIAccess\\Provider\\$provider\\Client";
+		$clients[] = new $class('key', $http);
+	}
+	foreach ($clients as $client) {
+		$http->queueStreamError('<html>moved</html>', 307)->queue(['detail' => 'moved'], 307);
+		$chat = $client->createChat('m');
+		foreach ([fn() => null, null] as $onStream) {
+			Assert::exception(fn() => $chat->sendMessage('Hi', onStream: $onStream), AIAccess\ApiException::class, '%a%HTTP 307%a?%', 307);
+			Assert::same([], $chat->getMessages());
+		}
+	}
+});
+
+
+test('a redirected file of batch results is an error, not an empty batch', function () {
+	$http = (new FakeHttpClient)->queueStreamError('<html>moved</html>', 302);
+	$job = new AIAccess\Provider\OpenAI\BatchResponse(
+		new AIAccess\Provider\OpenAI\Client('key', $http),
+		['id' => 'b', 'status' => 'completed', 'output_file_id' => 'f'],
+	);
+	Assert::exception(fn() => iterator_to_array($job->getResults()), AIAccess\ApiException::class, '%a%HTTP 302%a?%', 302);
+});

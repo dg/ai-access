@@ -69,3 +69,20 @@ test('custom options are merged into the payload', function () {
 	Assert::true($payload['safe_prompt']);
 	Assert::same('low', $payload['reasoning_effort']);
 });
+
+
+test('an error may be a mere string, streamed or not', function () {
+	$http = (new FakeHttpClient)
+		->queue(['error' => 'model not loaded'], 503)
+		->queueStreamError(['error' => 'model not loaded'], 503);
+	$chat = (new Client('key', 'https://example.com/', $http))->createChat('m');
+
+	foreach ([null, fn() => null] as $onStream) {
+		Assert::exception(
+			fn() => $chat->sendMessage('Hi', onStream: $onStream),
+			AIAccess\ApiException::class,
+			'model not loaded',
+			503,
+		);
+	}
+});

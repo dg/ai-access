@@ -79,7 +79,7 @@ final class Client implements AIAccess\Chat\Service
 		$response = $this->httpClient->fetch($this->baseUrl . $endpoint, $payload, $headers);
 		$data = $response->getData();
 
-		if ($response->getStatusCode() >= 400) {
+		if ($response->getStatusCode() >= 300) {
 			$errorMessage = $data['error']['message'] ?? "DeepSeek API error (HTTP {$response->getStatusCode()})";
 			throw new AIAccess\ApiException($errorMessage, $response->getStatusCode());
 		}
@@ -107,7 +107,7 @@ final class Client implements AIAccess\Chat\Service
 			$headers,
 			onChunk: $onChunk,
 		);
-		if ($response->getStatusCode() >= 400) {
+		if ($response->getStatusCode() >= 300) {
 			$data = $response->getData();
 			throw new AIAccess\ApiException(
 				$data['error']['message'] ?? 'DeepSeek API error (HTTP ' . $response->getStatusCode() . ')',

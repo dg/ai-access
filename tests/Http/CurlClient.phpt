@@ -354,3 +354,18 @@ test('a mid-stream transport failure still throws', function () {
 	);
 	Assert::false($e instanceof AIAccess\RequestNotSentException);
 });
+
+
+test('a broken JSON body does not hide the status of an error', function () {
+	$headers = "HTTP/1.1 429 Too Many Requests\r\nContent-Type: application/json\r\nRetry-After: 5\r\n\r\n";
+	CurlMocker::$response = $headers . '{"error":';
+	CurlMocker::$headerSize = strlen($headers);
+	CurlMocker::$httpCode = 429;
+	CurlMocker::$contentType = 'application/json';
+
+	$response = (new CurlClient)->fetch('https://api.example.com/data', ['q' => 1]);
+
+	Assert::same(429, $response->getStatusCode());
+	Assert::same('5', $response->getHeader('retry-after'));
+	Assert::same('{"error":', $response->getData());
+});
