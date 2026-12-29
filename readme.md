@@ -78,7 +78,7 @@ Requires PHP 8.3 or later.
 Supported Versions
 ==================
 
-Version **1.2** is supported. Versions 1.1 and older have reached their end of support and receive no further fixes.
+Version **1.3** is supported. Versions 1.2 and older have reached their end of support and receive no further fixes.
 
  <!---->
 
