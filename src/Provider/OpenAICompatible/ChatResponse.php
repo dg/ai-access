@@ -25,7 +25,9 @@ final class ChatResponse extends BaseChatResponse
 			'length' => FinishReason::TokenLimit,
 			'tool_calls' => FinishReason::ToolCall,
 			'content_filter' => FinishReason::ContentFiltered,
-			default => FinishReason::Unknown,
+			null, 'error' => FinishReason::Unknown,
+			// endpoints name their reasons as they like, so a call speaks for itself
+			default => $this->getToolCalls() ? FinishReason::ToolCall : FinishReason::Unknown,
 		};
 	}
 }

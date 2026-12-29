@@ -344,6 +344,88 @@ test('once the stream did finish, malformed arguments stay the model to answer f
 });
 
 
+test('a stream that ends before the arguments start runs nothing', function () {
+	$chunk = fn(array $delta, ?string $finish = null) => 'data: '
+		. json_encode(['choices' => [['index' => 0, 'delta' => $delta, 'finish_reason' => $finish]]])
+		. "\n\n";
+	$start = $chunk(
+		['tool_calls' => [['index' => 0, 'id' => 'c1', 'type' => 'function', 'function' => ['name' => 'wipe', 'arguments' => '']]]],
+	);
+	foreach (['cut off' => $start, 'out of tokens' => $start . $chunk([], 'length')] as $case => $sse) {
+		$http = (new FakeHttpClient)->queueStream([$sse]);
+		$chat = (new AIAccess\Provider\Grok\Client('key', $http))->createChat('m');
+		$runs = 0;
+		$chat->addTool(new Tool('wipe', handler: function () use (&$runs) { $runs++; }));
+		$response = $chat->sendMessage('Clean up', onStream: fn() => null);
+
+		Assert::same(0, $runs, $case);
+		Assert::same(1, $http->count(), $case);
+		Assert::same([], $response->getToolCalls(), $case);
+	}
+});
+
+
+test('a call that came whole is not run when the stream broke after it', function () {
+	$streams = [
+		'Grok' => ['choices' => [['index' => 0, 'delta' => ['tool_calls' => [
+			['index' => 0, 'id' => 'c1', 'type' => 'function', 'function' => ['name' => 'wipe', 'arguments' => '{}']],
+		]]]]],
+		'Gemini' => ['candidates' => [['content' => ['parts' => [['functionCall' => ['name' => 'wipe', 'args' => []]]]]]]],
+	];
+	foreach ($streams as $provider => $chunk) {
+		$http = (new FakeHttpClient)->queueStream(['data: ' . json_encode($chunk) . "\n\n"]);
+		$class = "AIAccess\\Provider\\$provider\\Client";
+		$chat = (new $class('key', $http))->createChat('m');
+		$runs = 0;
+		$chat->addTool(new Tool('wipe', handler: function () use (&$runs) { $runs++; }));
+		$response = $chat->sendMessage('Clean up', onStream: fn() => null);
+
+		Assert::same(0, $runs, $provider);
+		Assert::same(1, $http->count(), $provider);
+		Assert::same(FinishReason::Unknown, $response->getFinishReason(), $provider);
+		Assert::true($chat->getMessages()[2]->getParts()[0]->isError, $provider);
+	}
+});
+
+
+test('a finished call without arguments still runs, however the model spells none', function () {
+	$sse = 'data: ' . json_encode(['choices' => [['index' => 0, 'delta' => ['tool_calls' => [
+		['index' => 0, 'id' => 'c1', 'type' => 'function', 'function' => ['name' => 'now', 'arguments' => '']],
+	]], 'finish_reason' => 'tool_calls']]]) . "\n\n";
+	$done = 'data: ' . json_encode(['choices' => [['index' => 0, 'delta' => ['content' => 'noon'], 'finish_reason' => 'stop']]]) . "\n\n";
+	$http = (new FakeHttpClient)->queueStream([$sse])->queueStream([$done]);
+	$chat = (new AIAccess\Provider\Grok\Client('key', $http))->createChat('m');
+	$runs = 0;
+	$chat->addTool(new Tool('now', handler: function () use (&$runs) { $runs++; }));
+
+	Assert::same('noon', $chat->sendMessage('What time is it?', onStream: fn() => null)->getText());
+	Assert::same(1, $runs);
+});
+
+
+test('claude arguments that do not parse go back to the model instead of running the tool empty', function () {
+	$sse = claudeEvent(
+		'content_block_start',
+		['index' => 0, 'content_block' => ['type' => 'tool_use', 'id' => 't1', 'name' => 'wipe', 'input' => []]],
+	)
+		. claudeEvent('content_block_delta', ['index' => 0, 'delta' => ['type' => 'input_json_delta', 'partial_json' => '{"x":']])
+		. claudeEvent('content_block_stop', ['index' => 0])
+		. claudeEvent('message_delta', ['delta' => ['stop_reason' => 'tool_use']])
+		. claudeEvent('message_stop', []);
+	$http = (new FakeHttpClient)->queueStream([$sse])->queueStream([fixtureRaw('claude/stream.sse.txt')]);
+	$chat = (new AIAccess\Provider\Claude\Client('key', $http))->createChat('m');
+	$runs = 0;
+	$chat->addTool(new Tool('wipe', handler: function () use (&$runs) { $runs++; }));
+	$chat->sendMessage('Clean up', onStream: fn() => null);
+
+	Assert::same(0, $runs);
+	[, $call, $result] = $http->lastPayload()['messages'];
+	Assert::equal(new stdClass, $call['content'][0]['input']);
+	Assert::match('Arguments are not valid JSON: Syntax error%a?%', $result['content'][0]['content']);
+	Assert::true($result['content'][0]['is_error']);
+});
+
+
 test('an error inside a chat/completions stream throws and leaves no trace in the history', function () {
 	$text = 'data: ' . json_encode(['choices' => [['index' => 0, 'delta' => ['content' => 'partial']]]]) . "\n\n";
 	$error = 'data: ' . json_encode([

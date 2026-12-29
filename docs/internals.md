@@ -187,11 +187,19 @@ suspends on every piece of text. Consequences worth knowing:
   signature would poison the replay the same way, and does the same for a `tool_use`
   block, whose arguments would otherwise reach the handler as an empty array and run the
   tool with something the model never asked for. The `chat/completions` dialect has no
-  such closing event, so there the mark of a truncated stream is a **missing
-  `finish_reason`**, and only then are unparsable arguments treated as a fragment; once
-  the stream did finish, malformed arguments are the model's own error and travel back
-  to it through the tool loop. For the same reason a missing `finish_reason` maps to
-  `Unknown` rather than `Complete`.
+  such closing event, so there the mark of a truncated answer is a **missing
+  `finish_reason`** or `length`, and only then are arguments that do not parse, or have not
+  even started, treated as a fragment; once the answer did finish, malformed arguments are
+  the model's own error and travel back to it through the tool loop. For the same reason
+  a missing `finish_reason` maps to `Unknown` rather than `Complete`.
+- **An answer that was cut off runs no tools**, streamed or not: a call that arrived whole
+  may still be only a part of what the model wanted. The loop ends as with a cancelled
+  stream, every call gets an error result and the caller sees the finish reason:
+  `TokenLimit`, `ContentFiltered`, or `Unknown`, which is a provider in trouble (DeepSeek's
+  `insufficient_system_resource`, Gemini's `OTHER`) or a stream that broke. Two exceptions
+  keep sloppy endpoints working: a body that came whole without any reason, and the generic
+  client, which reports a call under a reason it does not know as `ToolCall`. Gemini reports
+  `ToolCall` only next to `STOP`.
 - **`cancelled` is the only state a `ChatResponse` is told rather than parses, and that
   is deliberate.** Every other thing it reports is a function of the provider's raw
   answer; "the caller stopped reading" has no representation on the wire, so it rides in

@@ -127,16 +127,13 @@ final class StreamAccumulator
 		if ($this->refusal !== '') {
 			$message['refusal'] = $this->refusal;
 		}
-		// no finish_reason means the stream was cut off, so arguments that do not parse are a
-		// fragment rather than a mistake the model could be told about; running the tool with
-		// what survived would call it with arguments it never asked for. Once the stream did
-		// finish, malformed arguments are the model's error and travel back to it as one.
-		$calls = $this->finishReason !== null
+		// no finish_reason means the stream was cut off, and length that the model was, so
+		// arguments that do not parse, or have not even started, are a fragment rather than
+		// a mistake the model could be told about. Once the answer did finish, malformed
+		// arguments are the model's error and travel back to it as one.
+		$calls = $this->finishReason !== null && $this->finishReason !== 'length'
 			? $this->toolCalls
-			: array_filter(
-				$this->toolCalls,
-				fn(array $call) => ($json = (string) ($call['function']['arguments'] ?? '')) === '' || json_validate($json),
-			);
+			: array_filter($this->toolCalls, fn(array $call) => json_validate((string) ($call['function']['arguments'] ?? '')));
 
 		if ($calls) {
 			ksort($calls);

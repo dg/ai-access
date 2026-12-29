@@ -94,9 +94,7 @@ abstract class Chat
 				if ($response->getFinishReason() === FinishReason::Cancelled) {
 					$calls = $response->getToolCalls();
 					if ($calls && $this->canRunTools($calls)) {
-						foreach ($calls as $call) {
-							$this->addToolResult($call, 'The tool was not run because the generation was cancelled.', isError: true);
-						}
+						$this->declineTools($calls, 'The tool was not run because the generation was cancelled.');
 					}
 					return $response;
 				}
@@ -105,6 +103,9 @@ abstract class Chat
 					if (!$this->canRunTools($calls)) {
 						// the caller answers these itself; validating a turn that still waits
 						// for tool results would only corrupt the exchange
+						return $response;
+					} elseif (self::isCutOff($response, streamed: $onStream !== null)) {
+						$this->declineTools($calls, 'The tool was not run because the answer was cut off.');
 						return $response;
 					}
 					$this->runTools($calls);
@@ -193,6 +194,22 @@ abstract class Chat
 
 
 	/**
+	 * Whether the answer ended before the model was done with it. Its calls may then be only a part
+	 * of what the model wanted, or carry only a part of the arguments. An unknown reason is some
+	 * trouble of the provider; a missing one tells a broken stream, but in a body that came whole
+	 * it is only a sloppy endpoint.
+	 */
+	private static function isCutOff(Response $response, bool $streamed): bool
+	{
+		return match ($response->getFinishReason()) {
+			FinishReason::TokenLimit, FinishReason::ContentFiltered => true,
+			FinishReason::Unknown => $streamed || $response->getRawFinishReason() !== null,
+			default => false,
+		};
+	}
+
+
+	/**
 	 * Answers every call of the round. When a handler blows up, the remaining calls still get
 	 * an error result before the exception continues - a round answered halfway would make
 	 * every following request invalid, with no public API to mend it.
@@ -204,12 +221,22 @@ abstract class Chat
 			try {
 				[$result, $isError] = $this->executeTool($call);
 			} catch (\Throwable $e) {
-				foreach (array_slice($calls, $i) as $unanswered) {
-					$this->addToolResult($unanswered, 'The tool run was interrupted by an error.', isError: true);
-				}
+				$this->declineTools(array_slice($calls, $i), 'The tool run was interrupted by an error.');
 				throw $e;
 			}
 			$this->addToolResult($call, $result, $isError);
+		}
+	}
+
+
+	/**
+	 * Answers the calls without running anything, so that the history can be continued.
+	 * @param  list<ToolCallPart>  $calls
+	 */
+	private function declineTools(array $calls, string $reason): void
+	{
+		foreach ($calls as $call) {
+			$this->addToolResult($call, $reason, isError: true);
 		}
 	}
 

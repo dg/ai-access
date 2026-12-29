@@ -140,12 +140,14 @@ final class ChatResponse implements Chat\Response
 			} elseif ($type === 'redacted_thinking') {
 				$this->parts[] = new Chat\ReasoningPart(null, self::Provider, $block);
 			} elseif ($type === 'tool_use' && isset($block['id'], $block['name'])) {
+				[$arguments, $error] = Helpers::decodeArguments($block['input'] ?? null);
 				$this->parts[] = new Chat\ToolCallPart(
 					(string) $block['id'],
 					(string) $block['name'],
-					is_array($block['input'] ?? null) ? $block['input'] : [],
-					provider: self::Provider,
-					raw: $block,
+					$arguments,
+					$error,
+					self::Provider,
+					[...$block, 'input' => $arguments], // the API takes nothing but an object back
 				);
 			}
 		}

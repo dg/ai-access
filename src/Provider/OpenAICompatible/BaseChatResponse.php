@@ -120,7 +120,7 @@ abstract class BaseChatResponse implements Chat\Response
 	{
 		if ($this->cancelled) {
 			return FinishReason::Cancelled;
-		} elseif ($this->text === null && isset($this->rawResponse['choices'][0]['message']['refusal'])) {
+		} elseif ($this->text === null && ($this->rawResponse['choices'][0]['message']['refusal'] ?? '') !== '') {
 			// a refusal arrives as its own field rather than as a finish reason
 			return FinishReason::ContentFiltered;
 		}

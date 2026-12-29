@@ -142,9 +142,12 @@ final class Helpers
 		} catch (\JsonException $e) {
 			return [[], 'Arguments are not valid JSON: ' . $e->getMessage()];
 		}
-		return is_array($decoded)
-			? [$decoded, null]
-			: [[], 'Arguments decoded to ' . get_debug_type($decoded) . ', expected a JSON object.'];
+		return match (true) {
+			!is_array($decoded) => [[], 'Arguments decoded to ' . get_debug_type($decoded) . ', expected a JSON object.'],
+			// an empty list is what some models send for no arguments
+			$decoded && ltrim($value)[0] === '[' => [[], 'Arguments decoded to a list, expected a JSON object.'],
+			default => [$decoded, null],
+		};
 	}
 
 

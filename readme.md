@@ -324,6 +324,10 @@ That single call covers the whole exchange: the model asks for the tool, AI
 Access runs your handler, sends the result back, and returns when the model is
 done. Parallel calls, several rounds, whatever it takes.
 
+An answer that was cut off runs no tools, because its calls may be only a part of
+what the model wanted: it ran out of tokens, a safety filter stopped it, or the
+stream broke. You get it back as it came and `getFinishReason()` tells why.
+
 The five providers disagree on every detail underneath. Tool definitions are
 flat for one and nested for another; the key pairing a result with its call is
 named differently everywhere, and Gemini matches by function name instead;

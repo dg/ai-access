@@ -143,8 +143,8 @@ final class StreamAccumulator
 	public function getResponse(): array
 	{
 		foreach ($this->partialJson as $index => $json) {
-			$decoded = json_decode($json, associative: true);
-			$this->blocks[$index]['input'] = is_array($decoded) ? $decoded : [];
+			// what does not parse stays as it came, for the parser to say what is wrong with it
+			$this->blocks[$index]['input'] = $json === '' ? [] : json_decode($json, associative: true) ?? $json;
 		}
 
 		// a block cut off before content_block_stop is a fragment: a thinking one has a

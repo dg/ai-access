@@ -1,6 +1,7 @@
 <?php declare(strict_types=1);
 
-use AIAccess\Chat\{Role, Tool, ToolCallPart};
+use AIAccess\Chat\{FinishReason, Role, Tool, ToolCallPart, ToolResultPart};
+use AIAccess\Provider;
 use Tester\Assert;
 use Tests\Support\FakeHttpClient;
 
@@ -340,4 +341,110 @@ test('validate waits while tool calls are the caller\'s to answer', function () 
 	Assert::same(0, $validated);
 	Assert::same(AIAccess\Chat\FinishReason::ToolCall, $response->getFinishReason());
 	Assert::same(1, $http->count());
+});
+
+
+test('a call left in an answer that was cut off is not run, but answered', function () {
+	$call = ['id' => 'c1', 'type' => 'function', 'function' => ['name' => 'wipe', 'arguments' => '{"all":true}']];
+	$cases = [
+		'length' => [
+			Provider\Grok\Client::class,
+			['choices' => [['message' => ['tool_calls' => [$call]], 'finish_reason' => 'length']]],
+			FinishReason::TokenLimit,
+		],
+		'insufficient_system_resource' => [
+			Provider\DeepSeek\Client::class,
+			['choices' => [['message' => ['tool_calls' => [$call]], 'finish_reason' => 'insufficient_system_resource']]],
+			FinishReason::Unknown,
+		],
+		'max_tokens' => [
+			Provider\Claude\Client::class,
+			['content' => [['type' => 'tool_use', 'id' => 'c1', 'name' => 'wipe', 'input' => []]], 'stop_reason' => 'max_tokens'],
+			FinishReason::TokenLimit,
+		],
+		'something_new' => [
+			Provider\OpenAI\Client::class,
+			[
+				'status' => 'incomplete',
+				'incomplete_details' => ['reason' => 'something_new'],
+				'output' => [['type' => 'function_call', 'call_id' => 'c1', 'name' => 'wipe', 'arguments' => '{}']],
+			],
+			FinishReason::Unknown,
+		],
+	];
+	foreach (['MAX_TOKENS' => FinishReason::TokenLimit, 'OTHER' => FinishReason::Unknown] as $reason => $finish) {
+		$parts = [['functionCall' => ['name' => 'wipe', 'args' => []]]];
+		$cases[$reason] = [
+			Provider\Gemini\Client::class,
+			['candidates' => [['finishReason' => $reason, 'content' => ['parts' => $parts]]]],
+			$finish,
+		];
+	}
+	foreach ($cases as $reason => [$class, $answer, $finish]) {
+		$http = (new FakeHttpClient)->queue($answer);
+		$chat = (new $class('key', $http))->createChat('m');
+		$runs = 0;
+		$chat->addTool(new Tool('wipe', handler: function () use (&$runs) { $runs++; }));
+		$response = $chat->sendMessage('Clean up');
+
+		Assert::same(0, $runs, $reason);
+		Assert::same(1, $http->count(), $reason);
+		Assert::same($finish, $response->getFinishReason(), $reason);
+		[$result] = $chat->getMessages()[2]->getParts();
+		Assert::type(ToolResultPart::class, $result);
+		Assert::true($result->isError);
+		Assert::same('The tool was not run because the answer was cut off.', $result->content);
+	}
+});
+
+
+test('a sloppy endpoint still gets its tools run, unless it reports an error', function () {
+	$call = ['id' => 'c1', 'type' => 'function', 'function' => ['name' => 'now', 'arguments' => '{}']];
+	$cases = [
+		'no reason' => [[], [], 1],
+		'a reason of its own' => [['finish_reason' => 'function_call'], [], 1],
+		'an empty refusal' => [['finish_reason' => 'tool_calls'], ['content' => null, 'refusal' => ''], 1],
+		'an error' => [['finish_reason' => 'error'], [], 0],
+	];
+	foreach ($cases as $case => [$choice, $message, $expected]) {
+		$http = (new FakeHttpClient)
+			->queue(['choices' => [['message' => ['tool_calls' => [$call]] + $message] + $choice]])
+			->queue(['choices' => [['message' => ['content' => 'noon']]]]);
+		$chat = (new Provider\OpenAICompatible\Client('key', 'https://example.com/', $http))->createChat('m');
+		$runs = 0;
+		$chat->addTool(new Tool('now', handler: function () use (&$runs) { $runs++; }));
+
+		Assert::same($expected ? 'noon' : '', $chat->sendMessage('What time is it?')->getText(), $case);
+		Assert::same($expected, $runs, $case);
+	}
+});
+
+
+test('arguments given as a list go back to the model as its mistake', function () {
+	$answer = fn(string $arguments) => ['choices' => [['message' => ['tool_calls' => [
+		['id' => 'c1', 'type' => 'function', 'function' => ['name' => 'test', 'arguments' => $arguments]],
+	]], 'finish_reason' => 'tool_calls']]];
+	$done = ['choices' => [['message' => ['content' => 'done'], 'finish_reason' => 'stop']]];
+
+	foreach ([
+		'[1,2]' => null,
+		' [{"a":1}]' => null,
+		'[]' => [],
+		'{}' => [],
+		'{"0":"a","1":"b"}' => ['a', 'b'],
+		'{"list":[1,2]}' => ['list' => [1, 2]],
+	] as $json => $expected) {
+		$http = (new FakeHttpClient)->queue($answer($json))->queue($done);
+		$chat = (new Provider\Grok\Client('key', $http))->createChat('m');
+		$seen = null;
+		$chat->addTool(new Tool('test', handler: function (array $arguments) use (&$seen) {
+			$seen = $arguments;
+			return 'ok';
+		}))->sendMessage('Hi');
+
+		Assert::same($expected, $seen, $json);
+		if ($expected === null) {
+			Assert::same('ERROR: Arguments decoded to a list, expected a JSON object.', $http->lastPayload()['messages'][2]['content']);
+		}
+	}
 });

@@ -54,8 +54,9 @@ final class ChatResponse implements Chat\Response
 			return FinishReason::Cancelled;
 		}
 
-		// a function call is announced in the parts, never in finishReason, which stays STOP
-		if ($this->getToolCalls()) {
+		// a function call is announced in the parts, never in finishReason, which stays STOP;
+		// any other reason means the model did not finish and matters more than the call
+		if ($this->getToolCalls() && $this->getRawFinishReason() === 'STOP') {
 			return FinishReason::ToolCall;
 		}
 
