@@ -265,10 +265,12 @@ did** — the parts are internal until something non-text appears. Consequences:
 - **An opaque payload belongs to the provider that issued it.** `ReasoningPart` (and
   `TextPart`, because Gemini hangs `thoughtSignature` off ordinary text parts) carries
   `$provider` + `$raw`, and `buildPayload()` replays `$raw` **only when the tag matches
-  its own provider**. Nothing is ever translated between providers: replaying a Claude
-  history on OpenAI works, it just loses the earlier reasoning. Get this wrong and
-  multi-turn breaks loudly — Claude 400s on a modified signature, Gemini answers
-  `MISSING_THOUGHT_SIGNATURE`.
+  its own provider**. `Media` keeps just what came beside the picture (`getExtra()`), since
+  the raw part would hold the data twice, and as the one part a caller takes from an answer
+  and sends as their own, it gets it back in a model turn only. Nothing is ever translated
+  between providers: replaying a Claude history on OpenAI works, it just loses the earlier
+  reasoning. Get this wrong and multi-turn breaks loudly — Claude 400s on a modified
+  signature, Gemini answers `MISSING_THOUGHT_SIGNATURE`.
 - **The chat/completions providers replay reasoning only next to a tool call.** DeepSeek,
   Grok and the generic OpenAI-compatible client put `reasoning_content` back on an
   assistant turn that carries `tool_calls`, and leave it out everywhere else. Neither

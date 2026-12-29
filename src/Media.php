@@ -14,15 +14,28 @@ namespace AIAccess;
 final class Media implements Chat\Part
 {
 	private ?string $base64 = null;
+	private ?string $provider = null;
+
+	/** @var mixed[] */
+	private array $extra = [];
 
 
+	/**
+	 * @param  ?string  $provider  who issued the media, the only one $extra is sent back to
+	 * @param  mixed[]  $extra  what came beside the media, such as a signature
+	 */
 	public function __construct(
 		private readonly string $data,
 		private readonly string $mimeType,
 		/** @var ?mixed[] */
 		private readonly ?array $rawResponse = null,
 		private readonly ?string $fileName = null,
+		?string $provider = null,
+		array $extra = [],
 	) {
+		// not promoted: the defaults stand in for what a history stored by an older version lacks
+		$this->provider = $provider;
+		$this->extra = $extra;
 	}
 
 
@@ -90,5 +103,16 @@ final class Media implements Chat\Part
 	public function getRawResponse(): ?array
 	{
 		return $this->rawResponse;
+	}
+
+
+	/**
+	 * What the given provider sent beside the media and wants back with it.
+	 * @return mixed[]
+	 * @internal
+	 */
+	public function getExtra(string $provider): array
+	{
+		return $this->provider === $provider ? $this->extra : [];
 	}
 }

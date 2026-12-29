@@ -164,7 +164,13 @@ final class ChatResponse implements Chat\Response
 					$decoded = is_string($encoded) ? base64_decode($encoded, strict: true) : false;
 					if ($decoded !== false) {
 						$mime = $part['inlineData']['mimeType'] ?? null;
-						$this->parts[] = new Media($decoded, is_string($mime) ? $mime : 'image/png', $data);
+						$this->parts[] = new Media(
+							$decoded,
+							is_string($mime) ? $mime : 'image/png',
+							$data,
+							provider: self::Provider,
+							extra: array_diff_key($part, ['inlineData' => 1]), // not the data again, a history may be stored
+						);
 					}
 					continue;
 				} elseif (!is_string($part['text'] ?? null)) {

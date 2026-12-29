@@ -51,3 +51,15 @@ test('media survives serialization', function () {
 	Assert::same('image/png', $part->getMimeType());
 	Assert::same(base64_encode("\x00binary\xff"), $part->getBase64());
 });
+
+
+test('a picture stored without what came beside it is read as well', function () {
+	$media = unserialize(
+		'O:14:"AIAccess\Media":5:{s:22:"' . "\0AIAccess\\Media\0base64" . '";N;s:20:"' . "\0AIAccess\\Media\0data" . '";s:3:"PNG";'
+		. 's:24:"' . "\0AIAccess\\Media\0mimeType" . '";s:9:"image/png";s:27:"' . "\0AIAccess\\Media\0rawResponse" . '";N;'
+		. 's:24:"' . "\0AIAccess\\Media\0fileName" . '";N;}',
+	);
+
+	Assert::same('PNG', $media->getData());
+	Assert::same([], $media->getExtra('gemini'));
+});

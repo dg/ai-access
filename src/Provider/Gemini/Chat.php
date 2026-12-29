@@ -274,8 +274,10 @@ final class Chat extends AIAccess\Chat\Chat
 					$parts[] = ['text' => $part->text];
 				}
 			} elseif ($part instanceof AIAccess\Media) {
-				// images and documents travel the same way here
-				$parts[] = ['inlineData' => ['mimeType' => $part->getMimeType(), 'data' => $part->getBase64()]];
+				// images and documents travel the same way here; a signature goes back only with the turn
+				// of the model it came in, not with a picture the user sends as their own
+				$parts[] = ['inlineData' => ['mimeType' => $part->getMimeType(), 'data' => $part->getBase64()]]
+					+ ($message->getRole() === Role::Model ? $part->getExtra(ChatResponse::Provider) : []);
 			} else {
 				throw new AIAccess\LogicException('Gemini chat cannot send ' . get_debug_type($part) . ' content.');
 			}

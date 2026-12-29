@@ -118,3 +118,31 @@ test('a draft drawn while thinking is not the picture', function () {
 		'No image in the response, finish reason STOP.',
 	);
 });
+
+
+test('the pictures of a chat go back with the signatures they came with', function () {
+	$part = fn(string $data, string $signature) => [
+		'inlineData' => ['mimeType' => 'image/png', 'data' => base64_encode($data)],
+		'thoughtSignature' => $signature,
+	];
+	$drawn = [$part('first', 'one'), $part('second', 'two')];
+	$http = (new FakeHttpClient)
+		->queue(['candidates' => [['content' => ['parts' => $drawn], 'finishReason' => 'STOP']]])
+		->queue(imageResponse('third'));
+	$chat = (new Client('key', $http))->createChat('gemini-3-pro-image');
+	$media = $chat->sendMessage('two circles')->getMessage()->getMedia();
+	Assert::same(['first', 'second'], array_map(fn($image) => $image->getData(), $media));
+	Assert::same(['thoughtSignature' => 'one'], $media[0]->getExtra('gemini'));
+	Assert::same([], $media[0]->getExtra('claude'));
+
+	// the picture the user picked is theirs, the signature belongs to the turn of the model
+	$chat->sendMessage(['make this one bigger', $media[1]]);
+	[, $model, $user] = $http->lastPayload()['contents'];
+	Assert::same($drawn, $model['parts']);
+	Assert::same(['inlineData' => ['mimeType' => 'image/png', 'data' => base64_encode('second')]], $user['parts'][1]);
+
+	// nor does another provider get it
+	$http = (new FakeHttpClient)->queue(fixture('claude/chat'));
+	(new AIAccess\Provider\Claude\Client('key', $http))->createChat('m')->sendMessage(['what is it?', $media[0]]);
+	Assert::notContains('one', json_encode($http->lastPayload()['messages'][0]['content'][1]));
+});
