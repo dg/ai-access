@@ -90,6 +90,15 @@ final class ImageRequest
 
 
 	/**
+	 * @internal  for Batch, whose requests must share one model
+	 */
+	public function getModel(): string
+	{
+		return $this->model;
+	}
+
+
+	/**
 	 * Editing is a different endpoint than generating, which is why a batch cannot mix the two.
 	 * @internal
 	 */

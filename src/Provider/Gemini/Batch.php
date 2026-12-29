@@ -18,8 +18,6 @@ final class Batch implements AIAccess\Batch\Batch
 	/** @var array<string, Chat|ImageRequest> */
 	private array $requests = [];
 
-	private ?string $model = null;
-
 
 	public function __construct(
 		private readonly Client $client,
@@ -54,16 +52,18 @@ final class Batch implements AIAccess\Batch\Batch
 
 	public function submit(): BatchResponse
 	{
-		if ($this->model === null) {
+		if (!$this->requests) {
 			throw new AIAccess\LogicException('Cannot submit batch job: No requests added.');
 		}
 
 		$payloads = [];
 		foreach ($this->requests as $customId => $request) {
+			$model = $request->getModel();
+			$this->checkModel($model); // setModel() may have changed it since the request was added
 			$payloads[$customId] = $request->buildPayload();
 		}
 
-		return $this->client->submitBatch($this->model, $payloads);
+		return $this->client->submitBatch($model, $payloads);
 	}
 
 
@@ -71,11 +71,19 @@ final class Batch implements AIAccess\Batch\Batch
 	{
 		if (isset($this->requests[$customId])) {
 			throw new AIAccess\LogicException("Request with custom ID '$customId' already exists in this batch.");
-
-		} elseif ($this->model !== null && $this->model !== $model) {
-			// the model is part of the endpoint here, not of the individual request
-			throw new AIAccess\LogicException("A batch runs on a single model, got '{$this->model}' and '$model'.");
 		}
-		$this->model = $model;
+		$this->checkModel($model);
+	}
+
+
+	/**
+	 * One job is one model: it is a part of the endpoint here, not of the individual request.
+	 */
+	private function checkModel(string $model): void
+	{
+		$first = reset($this->requests);
+		if ($first && $first->getModel() !== $model) {
+			throw new AIAccess\LogicException("A batch runs on a single model, got '{$first->getModel()}' and '$model'.");
+		}
 	}
 }

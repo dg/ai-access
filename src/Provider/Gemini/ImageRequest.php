@@ -83,6 +83,15 @@ final class ImageRequest
 
 
 	/**
+	 * @internal  for Batch, whose requests must share one model
+	 */
+	public function getModel(): string
+	{
+		return $this->model;
+	}
+
+
+	/**
 	 * @return mixed[]
 	 * @internal  public for ImageBatch, which reuses the very same request shape
 	 */

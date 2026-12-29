@@ -353,10 +353,10 @@ uploads it as a file, and submits `input_file_id`; **Gemini** posts to
 `:batchGenerateContent` with the requests nested twice under
 `batch.inputConfig.requests.requests`, keyed by `metadata.key`. **One job is one model
 on both**, for different reasons — Gemini puts the model in the endpoint, OpenAI allows
-one model per input file — and both refuse the second model **when it is added**, not at
-submit, so the exception names the request that broke the rule. A custom id made of digits
-is an integer as soon as it is a key of a PHP array, so every way out casts it back to
-a string. All three call
+one model per input file — and both refuse the second model **when it is added**, so the
+exception names the request that broke the rule, and once more at submit, because
+`setModel()` may have changed it since. A custom id made of digits is an integer as soon as
+it is a key of a PHP array, so every way out casts it back to a string. All three call
 `Chat::buildPayload()`, so request-shaping is **shared with live chat** — which is why
 `buildPayload()` is **`public` (@internal) only for Batch's sake**; changing its
 signature breaks batch across layers. The upload-and-create half of the OpenAI mechanism

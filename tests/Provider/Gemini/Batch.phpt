@@ -237,6 +237,43 @@ test('an id works with or without the batches/ prefix', function () {
 });
 
 
+test('the model is the one the chats have at submit, and still a single one', function () {
+	$http = (new FakeHttpClient)->queue(['name' => 'batches/abc']);
+	$batch = (new Client('key', $http))->createBatch();
+	$chat = $batch->addChat('a', 'gemini-3.5-flash-lite')->setModel('gemini-3.8-flash');
+	$chat->addMessage('x', Role::User);
+	$batch->submit();
+	Assert::contains('models/gemini-3.8-flash:batchGenerateContent', $http->lastRequest()['url']);
+	Assert::same(
+		'models/gemini-3.8-flash',
+		$http->lastPayload()['batch']['inputConfig']['requests']['requests'][0]['request']['model'],
+	);
+
+	$http = new FakeHttpClient;
+	$batch = geminiBatch($http);
+	$batch->addChat('third', 'gemini-3.5-flash-lite')->setModel('gemini-3.8-flash')->addMessage('x', Role::User);
+	Assert::exception(
+		fn() => $batch->submit(),
+		AIAccess\LogicException::class,
+		"A batch runs on a single model, got 'gemini-3.5-flash-lite' and 'gemini-3.8-flash'.",
+	);
+	Assert::same(0, $http->count());
+});
+
+
+test('a request is added to the model the others have now, not to the one they came with', function () {
+	$batch = (new Client('key', new FakeHttpClient))->createBatch();
+	$batch->addChat('a', 'gemini-3.5-flash-lite')->setModel('gemini-3.8-flash');
+	Assert::same('gemini-3.8-flash', $batch->addChat('b', 'gemini-3.8-flash')->getModel());
+
+	Assert::exception(
+		fn() => $batch->addChat('c', 'gemini-3.5-flash-lite'),
+		AIAccess\LogicException::class,
+		"A batch runs on a single model, got 'gemini-3.8-flash' and 'gemini-3.5-flash-lite'.",
+	);
+});
+
+
 test('a custom id made of digits stays a string on the way out and back', function () {
 	$http = (new FakeHttpClient)->queue(['name' => 'batches/abc']);
 	$client = new Client('key', $http);

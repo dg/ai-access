@@ -76,6 +76,34 @@ test('one input file is one model', function () {
 });
 
 
+test('the model is checked once more at submit, before anything is uploaded', function () {
+	$http = new FakeHttpClient;
+	$batch = (new Client('key', $http))->createBatch();
+	$batch->addChat('a', 'gpt-5.6-luna')->addMessage('x', Role::User);
+	$batch->addChat('b', 'gpt-5.6-luna')->setModel('gpt-5.1')->addMessage('y', Role::User);
+
+	Assert::exception(
+		fn() => $batch->submit(),
+		LogicException::class,
+		"A batch runs on a single model, got 'gpt-5.6-luna' and 'gpt-5.1'.",
+	);
+	Assert::same(0, $http->count());
+});
+
+
+test('a request is added to the model the others have now, not to the one they came with', function () {
+	$batch = (new Client('key', new FakeHttpClient))->createBatch();
+	$batch->addChat('a', 'gpt-5.6-luna')->setModel('gpt-5.1');
+	Assert::same('gpt-5.1', $batch->addChat('b', 'gpt-5.1')->getModel());
+
+	Assert::exception(
+		fn() => $batch->addChat('c', 'gpt-5.6-luna'),
+		AIAccess\LogicException::class,
+		"A batch runs on a single model, got 'gpt-5.1' and 'gpt-5.6-luna'.",
+	);
+});
+
+
 test('a custom id made of digits stays a string on the way out and back', function () {
 	$http = (new FakeHttpClient)->queue(['id' => 'file'])->queue(['id' => 'batch', 'status' => 'validating']);
 	$client = new Client('key', $http);

@@ -348,6 +348,15 @@ abstract class Chat
 
 
 	/**
+	 * @internal  for Batch, whose requests must share one model
+	 */
+	public function getModel(): string
+	{
+		return $this->model;
+	}
+
+
+	/**
 	 * Sets a system-level instruction for the model.
 	 */
 	public function setSystemInstruction(string $instruction): static

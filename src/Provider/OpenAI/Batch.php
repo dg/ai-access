@@ -19,8 +19,6 @@ final class Batch implements AIAccess\Batch\Batch
 	/** @var array<string, Chat|ImageRequest> */
 	private array $requests = [];
 
-	private ?string $model = null;
-
 	/** @var mixed[]|null */
 	private ?array $metadata = null;
 
@@ -78,6 +76,9 @@ final class Batch implements AIAccess\Batch\Batch
 		if (count($urls) > 1) {
 			throw new AIAccess\LogicException('A batch runs on a single endpoint, got ' . implode(' and ', $urls) . '.');
 		}
+		foreach ($this->requests as $request) {
+			$this->checkModel($request->getModel()); // setModel() may have changed it since the request was added
+		}
 
 		return $this->client->submitBatch(reset($urls), $this->buildLines(), $this->metadata);
 	}
@@ -87,12 +88,20 @@ final class Batch implements AIAccess\Batch\Batch
 	{
 		if (isset($this->requests[$customId])) {
 			throw new AIAccess\LogicException("Request with custom ID '{$customId}' already exists in this batch.");
-
-		} elseif ($this->model !== null && $this->model !== $model) {
-			// one input file is one model: the API validates it and fails the whole job
-			throw new AIAccess\LogicException("A batch runs on a single model, got '{$this->model}' and '$model'.");
 		}
-		$this->model = $model;
+		$this->checkModel($model);
+	}
+
+
+	/**
+	 * One input file is one model: the API validates it and fails the whole job.
+	 */
+	private function checkModel(string $model): void
+	{
+		$first = reset($this->requests);
+		if ($first && $first->getModel() !== $model) {
+			throw new AIAccess\LogicException("A batch runs on a single model, got '{$first->getModel()}' and '$model'.");
+		}
 	}
 
 
