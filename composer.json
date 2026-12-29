@@ -41,5 +41,10 @@
 		"allow-plugins": {
 			"phpstan/extension-installer": true
 		}
+	},
+	"extra": {
+		"branch-alias": {
+			"dev-master": "1.3-dev"
+		}
 	}
 }
