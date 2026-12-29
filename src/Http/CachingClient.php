@@ -11,7 +11,7 @@ use AIAccess\IOException;
 
 
 /**
- * Replays identical requests from disk. Meant for development and tests,
+ * Replays the answers to identical requests from disk. Meant for development and tests,
  * where re-running a script should not cost money; in production a model
  * answering the same thing every time is a bug, not a feature.
  */
@@ -41,6 +41,11 @@ final readonly class CachingClient implements Client
 		// no cache
 		if ($onChunk !== null) {
 			return $this->inner->fetch($url, $payload, $headers, $method, $onChunk);
+		}
+
+		// a GET reads a state, such as the batches of the account, which costs nothing and changes in time
+		if (strtoupper($method ?? ($payload === null ? 'GET' : 'POST')) === 'GET') {
+			return $this->inner->fetch($url, $payload, $headers, $method);
 		}
 
 		// an upload is not a question with an answer to remember, and its files are not part

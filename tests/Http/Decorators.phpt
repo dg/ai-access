@@ -355,3 +355,54 @@ test('a tampered cache file is a miss, and nothing it names gets built', functio
 	Assert::same(['answer' => 'second'], $response->getData());
 	Assert::count(2, $http->requests);
 });
+
+
+test('what belongs to the account and changes in time is never replayed', function () {
+	$http = (new FakeHttpClient)
+		->queue(['data' => [['id' => 'only-A', 'status' => 'in_progress']]])
+		->queue(['data' => [['id' => 'only-B', 'status' => 'in_progress']]])
+		->queue(['id' => 'only-B', 'status' => 'in_progress'])
+		->queue(['id' => 'only-B', 'status' => 'completed']);
+	$cache = new CachingClient($http, cacheDir('cache-accounts'));
+	$a = new AIAccess\Provider\OpenAI\Client('A', $cache);
+	$b = new AIAccess\Provider\OpenAI\Client('B', $cache);
+
+	Assert::same('only-A', $a->listBatches()->current()->getId());
+	Assert::same('only-B', $b->listBatches()->current()->getId());
+	Assert::same(AIAccess\Batch\Status::InProgress, $b->retrieveBatch('only-B')->getStatus());
+	Assert::same(AIAccess\Batch\Status::Completed, $b->retrieveBatch('only-B')->getStatus());
+	Assert::count(4, $http->requests);
+	Assert::same([], glob(cacheDir('cache-accounts') . '/*.cache'));
+});
+
+
+test('an answer of a model is replayed whoever asks again', function () {
+	$http = (new FakeHttpClient)->queue(fixture('openai/chat'));
+	$cache = new CachingClient($http, cacheDir('cache-answers'));
+	foreach (['A', 'B'] as $key) {
+		Assert::same(
+			fixture('openai/chat')['output'][0]['content'][0]['text'],
+			(new AIAccess\Provider\OpenAI\Client($key, $cache))->createChat('m')->sendMessage('Hi')->getText(),
+		);
+	}
+	Assert::count(1, $http->requests);
+});
+
+
+test('a script run again pays for nothing, whatever it creates and deletes on the way', function () {
+	$http = (new FakeHttpClient)
+		->queue(['name' => 'cachedContents/one'])
+		->queue(['candidates' => [['content' => ['parts' => [['text' => 'answer']]], 'finishReason' => 'STOP']]])
+		->queue([])
+		->queue(['name' => 'batches/one']);
+	for ($i = 0; $i < 2; $i++) {
+		$client = new AIAccess\Provider\Gemini\Client('key', new CachingClient($http, cacheDir('cache-gemini')));
+		$name = $client->createCachedContent('long text', model: 'm');
+		Assert::same('answer', $client->createChat('m')->setCachedContent($name)->sendMessage('Hi')->getText());
+		$client->deleteCachedContent($name);
+		$batch = $client->createBatch();
+		$batch->addChat('a', 'm')->addMessage('Hi', AIAccess\Chat\Role::User);
+		Assert::same('batches/one', $batch->submit()->getId());
+	}
+	Assert::count(4, $http->requests);
+});

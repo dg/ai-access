@@ -81,10 +81,16 @@ Facts that surprise:
   server may still be answering. `ObservableClient` times
   requests, redacts the auth headers and reports a request that never answered through
   `onError` rather than `onResponse`, `CachingClient` replays identical requests from
-  disk for development. They compose, and the order changes what you see: retrying an
-  observed client logs every attempt, the other way round logs only the outcome, because
-  the retry loop calls its inner client once per attempt while observation fires once per
-  call. Measured, because it is easy to state backwards.
+  disk for development. It leaves the API key out of the cache key on purpose, so it must not
+  keep what belongs to an account and changes: a GET (lists, states of batches) passes
+  through. Everything else is remembered, deleting included, so that a script run again
+  sends nothing: were the creation of a Gemini cache left out, its new name would make every
+  request naming it a new one. A submitted batch is remembered only with Claude and Gemini;
+  OpenAI uploads its requests as a file first, and every upload has an id of its own. They
+  compose, and the order changes what you see: retrying an observed client
+  logs every attempt, the other way round logs only the outcome, because the retry loop
+  calls its inner client once per attempt while observation fires once per call. Measured,
+  because it is easy to state backwards.
 - **A streamed error is not a stream.** The status is known once the headers are in, so
   a 4xx body is collected whole into the `Response` and the callback never sees it —
   otherwise every provider would have to detect "this SSE is actually JSON". A 3xx body is
