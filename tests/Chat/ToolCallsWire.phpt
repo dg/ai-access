@@ -32,6 +32,20 @@ test('an argument-less tool call replays as an object, never as []', function ()
 	$block = $http->lastPayload()['messages'][1]['content'][0];
 	Assert::same('tool_use', $block['type']);
 	Assert::type(stdClass::class, $block['input']);
+
+	// Gemini replays the raw part, signature included, and its args are a Struct
+	$http = (new FakeHttpClient)->queue(['candidates' => [[
+		'content' => ['parts' => [['functionCall' => ['name' => 'get_time', 'args' => []], 'thoughtSignature' => 'sig']]],
+		'finishReason' => 'STOP',
+	]]])->queue(geminiAnswer());
+	$chat = (new AIAccess\Provider\Gemini\Client('key', $http))->createChat('gemini-3.8-flash');
+	$chat->addTool(new Tool('get_time', 'Time. No parameters.', handler: fn() => '12:00'));
+	$chat->sendMessage('Time?');
+
+	Assert::same(
+		'{"functionCall":{"name":"get_time","args":{}},"thoughtSignature":"sig"}',
+		json_encode($http->lastPayload()['contents'][1]['parts'][0]),
+	);
 });
 
 

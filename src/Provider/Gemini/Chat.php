@@ -234,7 +234,11 @@ final class Chat extends AIAccess\Chat\Chat
 				}
 			} elseif ($part instanceof AIAccess\Chat\ToolCallPart) {
 				if ($part->provider === ChatResponse::Provider && $part->raw !== null) {
-					$parts[] = $part->raw;
+					$raw = $part->raw;
+					if (($raw['functionCall']['args'] ?? null) === []) {
+						$raw['functionCall']['args'] = new \stdClass; // {} was decoded to []
+					}
+					$parts[] = $raw;
 				} else {
 					// a foreign call keeps its id, so the paired functionResponse below matches;
 					// empty args must serialize as an object, not as []
