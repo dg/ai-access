@@ -67,8 +67,7 @@ final class StreamAccumulator
 
 
 	/**
-	 * A slice of text is not a part of its own: the finished answer has one text part, and
-	 * keeping the slices apart would make getText() insert newlines that were never sent.
+	 * A slice of text is not a part of its own: the finished answer has one text part.
 	 * Only plain text slices merge; anything carrying a signature or a call stays whole.
 	 * @param  mixed[]  $part
 	 */

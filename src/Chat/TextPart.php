@@ -20,6 +20,8 @@ final readonly class TextPart implements Part
 		public string $text,
 		public ?string $provider = null,
 		public mixed $raw = null,
+		/** goes on from the previous text without a break, Gemini cuts its answer anywhere */
+		public bool $continued = false,
 	) {
 	}
 }

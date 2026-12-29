@@ -52,17 +52,18 @@ class Message
 
 
 	/**
-	 * Text of the message; parts that are not text are skipped.
+	 * Text of the message, its texts on lines of their own; parts that are not text are skipped.
 	 */
 	public function getText(): string
 	{
-		$texts = [];
+		$text = null;
 		foreach ($this->parts as $part) {
 			if ($part instanceof TextPart) {
-				$texts[] = $part->text;
+				// empty() because a history stored by an older version lacks the property
+				$text .= ($text === null || !empty($part->continued) ? '' : "\n") . $part->text;
 			}
 		}
-		return implode("\n", $texts);
+		return $text ?? '';
 	}
 
 

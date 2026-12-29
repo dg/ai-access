@@ -256,7 +256,9 @@ did** — the parts are internal until something non-text appears. Consequences:
 
 - **`getText()` joins text parts and nothing else.** Reasoning never leaks into it,
   because anything that lands there flows through `sendMessage()` into the history and
-  is echoed back to the model next turn.
+  is echoed back to the model next turn. Texts are separate blocks joined by a newline,
+  except that Gemini cuts one continuous answer into parts wherever it hangs a signature;
+  those are marked `$continued`, so that the message, the response and the stream read alike.
 - **`getText()` returns `string`, never `null`** — on `Message`, on `Response` and on
   `TextStream` alike. `Response` used to answer `null` for a refusal, which made the
   return value a second, easily forgotten channel of information; the reason an answer

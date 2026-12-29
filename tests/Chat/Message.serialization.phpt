@@ -63,3 +63,11 @@ test('a picture stored without what came beside it is read as well', function ()
 	Assert::same('PNG', $media->getData());
 	Assert::same([], $media->getExtra('gemini'));
 });
+
+
+test('a text stored without the mark of a continued one is read as well', function () {
+	$part = 'O:22:"AIAccess\Chat\TextPart":3:{s:4:"text";s:%d:"%s";s:8:"provider";N;s:3:"raw";N;}';
+	$parts = unserialize('a:2:{i:0;' . sprintf($part, 3, 'one') . 'i:1;' . sprintf($part, 3, 'two') . '}');
+
+	Assert::same("one\ntwo", (new AIAccess\Chat\Message($parts, Role::Model))->getText());
+});

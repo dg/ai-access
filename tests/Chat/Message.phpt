@@ -61,3 +61,15 @@ test('roles are backed by the library own names', function () {
 	Assert::same('model', Role::Model->value);
 	Assert::same(Role::User, Role::from('user'));
 });
+
+
+test('texts stand on lines of their own, unless one goes on from the previous', function () {
+	$message = new Message([
+		new TextPart('one', continued: true),
+		new TextPart(' and'),
+		new TextPart(' two', continued: true),
+		new TextPart(''),
+		'three',
+	], Role::Model);
+	Assert::same("one\n and two\n\nthree", $message->getText());
+});

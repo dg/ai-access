@@ -260,3 +260,36 @@ test('inline data that is not base64 is skipped, the text answer survives', func
 	Assert::same([], $response->getMessage()->getMedia());
 	Assert::same('Here you are:', $response->getText());
 });
+
+
+test('the message holds the very text of the answer, however it was cut', function () {
+	$parts = [
+		['text' => 'One sen'],
+		['text' => 'tence.', 'thoughtSignature' => 'a'],
+		['text' => 'hidden', 'thought' => true],
+		['text' => " And\nanother."],
+		['text' => '', 'thoughtSignature' => 'b'],
+	];
+	$http = (new Tests\Support\FakeHttpClient)
+		->queue(['candidates' => [['content' => ['parts' => $parts], 'finishReason' => 'STOP']]])
+		->queue(['candidates' => [['content' => ['parts' => [['text' => 'ok']]], 'finishReason' => 'STOP']]]);
+	$chat = (new AIAccess\Provider\Gemini\Client('key', $http))->createChat('m');
+	$response = $chat->sendMessage('Hi');
+
+	Assert::same("One sentence. And\nanother.", $response->getText());
+	Assert::same($response->getText(), $response->getMessage()->getText());
+	$chat->sendMessage('Go on');
+	Assert::same($parts, $http->lastPayload()['contents'][1]['parts']); // and goes back as it came
+});
+
+
+test('a stream, its answer and the message in the history read the same', function () {
+	$http = (new Tests\Support\FakeHttpClient)->queueStream([fixtureRaw('gemini/stream.sse.txt')]);
+	$chat = (new AIAccess\Provider\Gemini\Client('key', $http))->createChat('m');
+	$streamed = '';
+	$response = $chat->sendMessage('Hi', onStream: function (string $delta) use (&$streamed) { $streamed .= $delta; });
+
+	Assert::same('one two three', $streamed);
+	Assert::same($streamed, $response->getText());
+	Assert::same($streamed, $chat->getMessages()[1]->getText());
+});

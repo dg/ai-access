@@ -20,7 +20,6 @@ final class ChatResponse implements Chat\Response
 {
 	public const Provider = 'gemini';
 
-	private ?string $text = null;
 	private ?string $reasoning = null;
 
 	/** @var list<Chat\Part> */
@@ -44,7 +43,7 @@ final class ChatResponse implements Chat\Response
 
 	public function getText(): string
 	{
-		return $this->text ?? '';
+		return $this->getMessage()->getText();
 	}
 
 
@@ -140,7 +139,7 @@ final class ChatResponse implements Chat\Response
 			return;
 		}
 
-		$textParts = $thoughtParts = [];
+		$thoughtParts = [];
 		if (is_array($data['candidates'][0]['content']['parts'] ?? null)) {
 			foreach ($data['candidates'][0]['content']['parts'] as $index => $part) {
 				if (is_array($part['functionCall'] ?? null)) {
@@ -182,17 +181,11 @@ final class ChatResponse implements Chat\Response
 				} else {
 					// a part may be empty and exist only to carry a thoughtSignature; it has to
 					// survive into the parts for the round trip
-					if ($part['text'] !== '') {
-						$textParts[] = $part['text'];
-					}
-					$this->parts[] = new Chat\TextPart($part['text'], self::Provider, $part);
+					$this->parts[] = new Chat\TextPart($part['text'], self::Provider, $part, continued: true);
 				}
 			}
 		}
 
-		// joined with nothing: Gemini text parts are slices of one continuous answer
-		// (a signature carrier, say), not separate blocks
-		$this->text = ($text = implode('', $textParts)) === '' ? null : $text;
 		$this->reasoning = ($thoughts = implode("\n", $thoughtParts)) === '' ? null : $thoughts;
 	}
 }
