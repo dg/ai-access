@@ -251,23 +251,8 @@ final class Client implements AIAccess\Chat\Service, AIAccess\Embedding\Service,
 			$requests[] = $request;
 		}
 
-		$response = $this->callApi("models/{$model}:batchEmbedContents", ['requests' => $requests]);
-		$results = [];
-		if (is_array($response['embeddings'] ?? null)) {
-			foreach ($response['embeddings'] as $index => $data) {
-				if (is_array($values = $data['values'] ?? null)) {
-					/** @var list<float> $values */
-					$results[$index] = new Vector($values);
-				}
-			}
-		}
-
-		if (count($results) !== count($input)) {
-			throw new AIAccess\UnexpectedResponseException(
-				'Number of returned embeddings (' . count($results) . ') does not match the number of inputs (' . count($input) . ').',
-			);
-		}
-		return array_values($results);
+		$data = $this->callApi("models/{$model}:batchEmbedContents", ['requests' => $requests])['embeddings'] ?? null;
+		return AIAccess\Helpers::createVectors(is_array($data) ? array_column($data, 'values') : [], count($input));
 	}
 
 

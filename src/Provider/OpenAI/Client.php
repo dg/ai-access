@@ -170,25 +170,8 @@ final class Client implements AIAccess\Chat\Service, AIAccess\Embedding\Service,
 			$payload['dimensions'] = $dimensions;
 		}
 
-		$response = $this->callApi('embeddings', $payload);
-
-		$results = [];
-		if (is_array($response['data'] ?? null)) {
-			usort($response['data'], fn($a, $b) => $a['index'] <=> $b['index']);
-
-			foreach ($response['data'] as $data) {
-				if (is_array($values = $data['embedding'] ?? null)) {
-					/** @var list<float> $values */
-					$results[] = new Vector($values);
-				}
-			}
-		}
-
-		if (count($results) !== count($input)) {
-			throw new AIAccess\UnexpectedResponseException('Number of returned embeddings (' . count($results) . ') does not match the number of inputs (' . count($input) . ').');
-		}
-
-		return $results;
+		$data = $this->callApi('embeddings', $payload)['data'] ?? null;
+		return AIAccess\Helpers::createVectors(is_array($data) ? array_column($data, 'embedding', 'index') : [], count($input));
 	}
 
 

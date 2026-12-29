@@ -205,3 +205,14 @@ test('calculateEmbeddings fails on a malformed API response', function () {
 		AIAccess\UnexpectedResponseException::class,
 	);
 });
+
+
+test('calculateEmbeddings refuses a vector that is not made of numbers', function () {
+	$http = (new Tests\Support\FakeHttpClient)->queue(['embeddings' => [['values' => [0.1, 1]], ['values' => [null]]]]);
+
+	Assert::exception(
+		fn() => (new Client('key', $http))->calculateEmbeddings(['Text 1', 'Text 2'], 'gemini-embedding-2'),
+		AIAccess\UnexpectedResponseException::class,
+		'Missing or invalid embedding of input 1 in API response.',
+	);
+});

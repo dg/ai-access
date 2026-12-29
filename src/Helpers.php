@@ -9,7 +9,7 @@ namespace AIAccess;
 
 use Nette\Schema\Elements\Structure;
 use Nette\Schema\{JsonSchema, Processor, ValidationException};
-use function is_array, is_int, is_string;
+use function count, is_array, is_float, is_int, is_string;
 
 
 /**
@@ -158,6 +158,35 @@ final class Helpers
 			$decoded && ltrim($value)[0] === '[' => [[], 'Arguments decoded to a list, expected a JSON object.'],
 			default => [$decoded, null],
 		};
+	}
+
+
+	/**
+	 * Turns the embeddings of a response into vectors in the order of the inputs. A vector that
+	 * is missing or broken must not pass, the others would be paired with the wrong texts.
+	 * @param  mixed[]  $embeddings  indexed by the position of the input
+	 * @return list<Embedding\Vector>
+	 * @throws UnexpectedResponseException
+	 */
+	public static function createVectors(array $embeddings, int $count): array
+	{
+		if (count($embeddings) !== $count) {
+			throw new UnexpectedResponseException('Number of returned embeddings (' . count($embeddings) . ") does not match the number of inputs ($count).");
+		}
+		$res = [];
+		for ($i = 0; $i < $count; $i++) {
+			$values = $embeddings[$i] ?? null;
+			if (
+				!is_array($values)
+				|| !$values
+				|| !array_is_list($values)
+				|| array_filter($values, fn($value) => !is_float($value) && !is_int($value))
+			) {
+				throw new UnexpectedResponseException("Missing or invalid embedding of input $i in API response.");
+			}
+			$res[] = new Embedding\Vector($values);
+		}
+		return $res;
 	}
 
 

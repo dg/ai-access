@@ -184,3 +184,27 @@ test('calculateEmbeddings fails on a malformed API response', function () {
 		AIAccess\UnexpectedResponseException::class,
 	);
 });
+
+
+test('calculateEmbeddings never pairs a vector with a wrong text', function () {
+	$cases = [
+		'a repeated index' => [[0, [0.1]], [0, [0.2]]],
+		'an index out of range' => [[0, [0.1]], [2, [0.2]]],
+		'a negative index' => [[-1, [0.1]], [0, [0.2]]],
+		'a null among the values' => [[0, [0.1]], [1, [0.2, null]]],
+		'a string among the values' => [[0, [0.1]], [1, ['0.2']]],
+		'an empty vector' => [[0, [0.1]], [1, []]],
+		'named values' => [[0, [0.1]], [1, ['x' => 0.2]]],
+		'base64' => [[0, [0.1]], [1, 'zczMPQ==']],
+	];
+	foreach ($cases as $case => $rows) {
+		$data = array_map(fn(array $row) => ['index' => $row[0], 'embedding' => $row[1]], $rows);
+		$http = (new Tests\Support\FakeHttpClient)->queue(['data' => $data]);
+		$e = null;
+		try {
+			(new Client('key', $http))->calculateEmbeddings(['a', 'b'], 'text-embedding-3-small');
+		} catch (AIAccess\UnexpectedResponseException $e) {
+		}
+		Assert::type(AIAccess\UnexpectedResponseException::class, $e, $case);
+	}
+});
