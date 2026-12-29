@@ -292,7 +292,8 @@ response then reports `FinishReason::Cancelled`. From a loop the same is done by
 `$stream->cancel()`, which closes the connection so the rest is neither produced
 nor billed. A bare `break` is only a pause: the request stays open, so a later
 `foreach` picks up where you stopped and `getResponse()` finishes reading the
-same stream rather than asking the model a second time.
+same stream rather than asking the model a second time. The chat takes no other
+message until then; a stream you no longer hold is closed and its question forgotten.
 
 Tool calls stream as well: the loop simply runs one stream per round, so you see
 the text of each round as it is written.

@@ -19,8 +19,9 @@ use AIAccess\LogicException;
  *
  * Stopping half way is fine: getResponse() finishes reading the same stream rather than
  * asking the model again, and a second foreach() picks up where the first one stopped.
- * Breaking out is therefore a pause, not an end; to stop the generation for good, and stop
- * paying for it, call cancel().
+ * Breaking out is therefore a pause, not an end, as long as you hold the stream. To stop
+ * the generation for good, and stop paying for it, call cancel(), which keeps what has been
+ * read; a stream you drop is closed as well, but its question leaves the history.
  * @implements \IteratorAggregate<int, string>
  */
 final class TextStream implements \IteratorAggregate
@@ -133,7 +134,9 @@ final class TextStream implements \IteratorAggregate
 		}
 
 		if ($this->fiber === null) {
-			$this->fiber = new \Fiber(fn() => ($this->run)(static fn(string $text) => \Fiber::suspend($text)));
+			// static, because a cycle with the stream would keep a dropped one alive, and its chat busy
+			$run = $this->run;
+			$this->fiber = new \Fiber(static fn() => $run(static fn(string $text) => \Fiber::suspend($text)));
 			$this->pending = $this->guard($this->fiber->start(...));
 		}
 		return $this->fiber;

@@ -175,6 +175,13 @@ suspends on every piece of text. Consequences worth knowing:
   makes resuming possible. `cancel()` resumes the Fiber with `false`, which travels back
   through the emit callback and aborts the transfer. Anything that made `break` cancel by
   itself would cost the resume-and-finish behaviour above.
+- **An open stream keeps its chat busy**, and another `sendMessage()` or any other change
+  of the history is a `LogicException`: it would end up before the answer, or disappear with
+  the question of a dropped stream. The loop itself writes past that check.
+  Dropping the stream frees the chat, because destroying the Fiber runs the `finally` of
+  the loop. That depends on nothing holding the stream but its reader, so the closures
+  inside the Fiber are static; a reference cycle would keep the chat busy until the
+  garbage collector comes.
 - Whatever the request failed with is **remembered and rethrown** on every later call.
   Without that, the second call reports that a fiber has no return value, which tells the
   caller nothing about the rate limit that actually happened.
@@ -219,8 +226,8 @@ suspends on every piece of text. Consequences worth knowing:
 
 `Chat\Chat::sendMessage` is **transactional, but only until the first answer arrives**.
 It snapshots `$messages`, appends the user turn, calls the abstract
-`generateResponse()`, and rolls the history back if that first call throws — a failed
-attempt leaves nothing behind, exactly as before. Once a round has succeeded the
+`generateResponse()`, and rolls the history back if that first call throws or its stream is
+dropped half-read — an attempt without an answer leaves nothing behind. Once a round has succeeded the
 snapshot is abandoned: the tool loop may have run handlers with real side effects and
 spent real tokens, and throwing that away to keep a tidy transaction would be the worse
 trade. A subclass must manage history *only* through the base, and `generateResponse()`

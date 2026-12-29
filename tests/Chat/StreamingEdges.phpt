@@ -459,3 +459,106 @@ test('an error inside a chat/completions stream throws and leaves no trace in th
 	$chat = (new AIAccess\Provider\Grok\Client('key', $http))->createChat('m');
 	Assert::same('fine', $chat->sendMessage('Hi', onStream: fn() => null)->getText());
 });
+
+
+test('a chat answers one question at a time', function () {
+	$http = new FakeHttpClient;
+	$chat = openaiStreamingChat($http);
+	$stream = $chat->sendMessageStream('First?');
+	foreach ($stream as $delta) {
+		break;
+	}
+
+	$http->queue(fixture('openai/chat'));
+	Assert::exception(
+		fn() => $chat->sendMessage('Second?'),
+		AIAccess\LogicException::class,
+		'The chat is still answering the previous message. Read its stream to the end or cancel it first.',
+	);
+	Assert::same(1, $http->count()); // the second question has not left
+	foreach ([
+		fn() => $chat->addMessage('note', Role::User),
+		fn() => $chat->addToolResult('c1', 'done'),
+		fn() => $chat->clearMessages(),
+	] as $change) {
+		Assert::exception($change, AIAccess\LogicException::class, 'The chat is still answering%a%');
+	}
+
+	Assert::same('one two three', $stream->getText());
+	$chat->sendMessage('Second?');
+	Assert::same(
+		[Role::User, Role::Model, Role::User, Role::Model],
+		array_map(fn($message) => $message->getRole(), $chat->getMessages()),
+	);
+});
+
+
+test('a stream that was cancelled, failed or dropped leaves the chat free', function () {
+	$leave = [
+		'cancelled' => fn($stream) => $stream->cancel(),
+		'dropped' => fn() => null,
+	];
+	foreach ($leave as $case => $action) {
+		$http = new FakeHttpClient;
+		$chat = openaiStreamingChat($http);
+		$stream = $chat->sendMessageStream('First?');
+		foreach ($stream as $delta) {
+			break;
+		}
+		$action($stream);
+		unset($stream);
+
+		$http->queue(fixture('openai/chat'));
+		$chat->sendMessage('Second?');
+		Assert::same($case === 'dropped' ? 2 : 4, count($chat->getMessages()), $case); // a question nobody waited for is gone
+		Assert::same('Second?', $chat->getMessages()[$case === 'dropped' ? 0 : 2]->getText(), $case);
+	}
+
+	$http = (new FakeHttpClient)->queueStreamError(['error' => ['message' => 'slow down']], 429)->queue(fixture('openai/chat'));
+	$chat = (new AIAccess\Provider\OpenAI\Client('key', $http))->createChat('m');
+	$stream = $chat->sendMessageStream('First?');
+	Assert::exception(fn() => $stream->getText(), AIAccess\ApiException::class, 'slow down', 429);
+	$chat->sendMessage('Second?');
+	Assert::count(2, $chat->getMessages());
+});
+
+
+test('breaking out of a stream nobody holds is the end of it', function () {
+	$http = new FakeHttpClient;
+	$chat = openaiStreamingChat($http);
+	foreach ($chat->sendMessageStream('First?') as $delta) {
+		break;
+	}
+	Assert::same([], $chat->getMessages());
+
+	$http->queue(fixture('openai/chat'));
+	$chat->sendMessage('Second?');
+	Assert::count(2, $chat->getMessages());
+});
+
+
+test('a tool cannot ask through the chat that waits for it', function () {
+	$http = (new FakeHttpClient)->queue(fixture('claude/tool-call'))->queue(fixture('claude/chat'));
+	$chat = (new AIAccess\Provider\Claude\Client('key', $http))->createChat('m');
+	$chat->addTool(new Tool('get_weather', handler: fn() => $chat->sendMessage('And you?')->getText()));
+
+	Assert::exception(fn() => $chat->sendMessage('Weather?'), AIAccess\LogicException::class, 'The chat is still answering%a%');
+	Assert::same(1, $http->count());
+	$chat->sendMessage('Never mind'); // the call is answered with an error and the chat goes on
+	Assert::same(2, $http->count());
+});
+
+
+test('a clone of a chat that is answering is free', function () {
+	$http = new FakeHttpClient;
+	$chat = openaiStreamingChat($http);
+	$stream = $chat->sendMessageStream('First?');
+	foreach ($stream as $delta) {
+		break;
+	}
+
+	$http->queue(fixture('openai/chat'));
+	Assert::same(FinishReason::Complete, (clone $chat)->sendMessage('Second?')->getFinishReason());
+	Assert::same('one two three', $stream->getText());
+	Assert::count(2, $chat->getMessages());
+});

@@ -29,6 +29,13 @@ abstract class Chat
 	private int $maxRounds = 8;
 	private bool $catchToolErrors = false;
 	private ?Usage $totalUsage = null;
+	private bool $busy = false;
+
+
+	public function __clone()
+	{
+		$this->busy = false; // the answer belongs to the original
+	}
 
 
 	/**
@@ -48,6 +55,7 @@ abstract class Chat
 		?\Closure $onStream = null,
 	): Response
 	{
+		$this->checkNotBusy();
 		$save = $this->messages;
 		if ($message !== null) {
 			$this->addMessage($message, Role::User);
@@ -56,27 +64,19 @@ abstract class Chat
 		$round = 0;
 		$response = null;
 		$toolChoice = $this->toolChoice;
+		$this->busy = true;
 		try {
 			while (true) {
 				if ($round++ >= $this->maxRounds) {
 					throw new TooManyRoundsException("The conversation did not settle within $this->maxRounds rounds.", $response);
 				}
 
-				try {
-					// tool rounds stream too; the loop simply runs one stream per round
-					$response = $onStream === null
-						? $this->generateResponse()
-						: $this->generateStreamResponse(fn(Delta $delta) => $delta->type === DeltaType::Text
-							? $onStream($delta->text)
-							: null);
-				} catch (\Throwable $e) {
-					// rolling back rounds that already happened would throw away paid-for work
-					// and tool side effects, so only an unanswered first round is undone
-					if ($round === 1) {
-						$this->messages = $save;
-					}
-					throw $e;
-				}
+				// tool rounds stream too; the loop simply runs one stream per round
+				$response = $onStream === null
+					? $this->generateResponse()
+					: $this->generateStreamResponse(fn(Delta $delta) => $delta->type === DeltaType::Text
+						? $onStream($delta->text)
+						: null);
 
 				// a turn with no text but with reasoning or tool calls still belongs in the history
 				$turn = $response->getMessage();
@@ -120,21 +120,29 @@ abstract class Chat
 						// providers reject an empty turn, so this would fail on the wire a round later
 						throw new LogicException('The validate() callback must return a non-empty string or null.');
 					}
-					$this->addMessage($feedback, Role::User);
+					$this->messages[] = new Message($feedback, Role::User);
 					continue;
 				}
 
 				return $response;
 			}
 		} finally {
+			// runs even when a stream is dropped half-read; rolling back rounds that already happened
+			// would throw away paid-for work and tool side effects, so only an unanswered first
+			// round is undone
+			if ($response === null) {
+				$this->messages = $save;
+			}
 			$this->toolChoice = $toolChoice;
+			$this->busy = false;
 		}
 	}
 
 
 	/**
 	 * Sends a message and returns the answer as a stream you can read while it is written.
-	 * Nothing is sent until you start reading it.
+	 * Nothing is sent until you start reading it, and then the chat takes no other message until
+	 * the stream is read to the end, cancelled or dropped.
 	 * @param  string|Part|list<string|Part>|null  $message
 	 * @param  ?\Closure(Response): ?string  $validate
 	 */
@@ -224,7 +232,7 @@ abstract class Chat
 				$this->declineTools(array_slice($calls, $i), 'The tool run was interrupted by an error.');
 				throw $e;
 			}
-			$this->addToolResult($call, $result, $isError);
+			$this->appendToolResult($call, $result, $isError);
 		}
 	}
 
@@ -236,7 +244,7 @@ abstract class Chat
 	private function declineTools(array $calls, string $reason): void
 	{
 		foreach ($calls as $call) {
-			$this->addToolResult($call, $reason, isError: true);
+			$this->appendToolResult($call, $reason, isError: true);
 		}
 	}
 
@@ -322,6 +330,7 @@ abstract class Chat
 	 */
 	public function addMessage(string|Part|array $message, Role $role): Message
 	{
+		$this->checkNotBusy();
 		return $this->messages[] = new Message($message, $role);
 	}
 
@@ -410,6 +419,14 @@ abstract class Chat
 	 */
 	public function addToolResult(ToolCallPart|string $call, string|array $result, bool $isError = false): Message
 	{
+		$this->checkNotBusy();
+		return $this->appendToolResult($call, $result, $isError);
+	}
+
+
+	/** @param  string|mixed[]  $result */
+	private function appendToolResult(ToolCallPart|string $call, string|array $result, bool $isError): Message
+	{
 		$part = new ToolResultPart(
 			$call instanceof ToolCallPart ? $call->callId : $call,
 			$call instanceof ToolCallPart ? $call->name : $this->findToolCall($call)->name,
@@ -444,8 +461,20 @@ abstract class Chat
 	 */
 	public function clearMessages(): static
 	{
+		$this->checkNotBusy();
 		$this->messages = [];
 		return $this;
+	}
+
+
+	/**
+	 * An open stream has yet to write its answer into the history, or to undo its question.
+	 */
+	private function checkNotBusy(): void
+	{
+		if ($this->busy) {
+			throw new LogicException('The chat is still answering the previous message. Read its stream to the end or cancel it first.');
+		}
 	}
 
 
