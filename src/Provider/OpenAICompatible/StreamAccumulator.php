@@ -7,9 +7,9 @@
 
 namespace AIAccess\Provider\OpenAICompatible;
 
+use AIAccess\{ApiException, Helpers};
 use AIAccess\Chat\{Delta, DeltaType};
-use AIAccess\Helpers;
-use function is_array, is_string;
+use function is_array, is_int, is_string;
 
 
 /**
@@ -51,6 +51,15 @@ final class StreamAccumulator
 		$data = Helpers::decodeJson($json);
 		if (!is_array($data)) {
 			return true;
+		}
+
+		if ($error = $data['error'] ?? null) {
+			// the stream is HTTP 200, so this is the only word of the failure
+			$message = $error['message'] ?? $error;
+			throw new ApiException(
+				is_string($message) ? $message : 'The stream reported an error.',
+				is_int($error['code'] ?? null) ? $error['code'] : 0,
+			);
 		}
 
 		$this->meta = array_diff_key($data, ['choices' => 1, 'usage' => 1]) + $this->meta;

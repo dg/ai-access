@@ -139,8 +139,9 @@ The loop that drives this — feed chunks, dispatch events, stop on demand, flus
 event whose blank line never came — is `SseStream::consume()`, one place for all five
 providers. Two ending rules matter: an OpenAI stream that goes quiet **without** its
 terminal event raises `CommunicationException` instead of posing as a complete answer,
-and an in-band `error` event (both Claude and OpenAI send those inside HTTP 200) raises
-`ApiException` instead of silently truncating the text.
+and an in-band error (an `error` event of Claude and OpenAI, an `error` field of a chunk in
+the `chat/completions` dialect, all inside HTTP 200) raises `ApiException` instead of
+silently truncating the text.
 
 **Every accumulator rebuilds the exact shape the non-streaming endpoint returns** and
 hands it to the same `ChatResponse`, so text, usage, finish reason, tool calls and

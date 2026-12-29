@@ -342,3 +342,38 @@ test('once the stream did finish, malformed arguments stay the model to answer f
 	// kept, so the tool loop can hand the model its own mistake back
 	Assert::count(1, $response->getToolCalls());
 });
+
+
+test('an error inside a chat/completions stream throws and leaves no trace in the history', function () {
+	$text = 'data: ' . json_encode(['choices' => [['index' => 0, 'delta' => ['content' => 'partial']]]]) . "\n\n";
+	$error = 'data: ' . json_encode([
+		'error' => ['code' => 502, 'message' => 'Provider disconnected'],
+		'choices' => [['index' => 0, 'delta' => ['content' => ''], 'finish_reason' => 'error']],
+	]) . "\n\n";
+	$http = (new FakeHttpClient)->queueStream([$text, $error]);
+	$chat = (new AIAccess\Provider\OpenAICompatible\Client('key', 'https://example.com/', $http))->createChat('m');
+
+	Assert::exception(
+		fn() => $chat->sendMessage('Hi', onStream: fn() => null),
+		AIAccess\ApiException::class,
+		'Provider disconnected',
+		502,
+	);
+	Assert::same([], $chat->getMessages());
+
+	$http->queueStream(['data: {"error":"model not loaded"}' . "\n\n"]);
+	Assert::exception(
+		fn() => $chat->sendMessage('Hi', onStream: fn() => null),
+		AIAccess\ApiException::class,
+		'model not loaded',
+		0,
+	);
+
+	// an empty error is what some endpoints put into every chunk
+	$quiet = 'data: '
+		. json_encode(['error' => null, 'choices' => [['index' => 0, 'delta' => ['content' => 'fine'], 'finish_reason' => 'stop']]])
+		. "\n\n";
+	$http = (new FakeHttpClient)->queueStream([$quiet]);
+	$chat = (new AIAccess\Provider\Grok\Client('key', $http))->createChat('m');
+	Assert::same('fine', $chat->sendMessage('Hi', onStream: fn() => null)->getText());
+});
