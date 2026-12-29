@@ -7,6 +7,8 @@
 
 namespace AIAccess\Provider\OpenAICompatible;
 
+use function array_key_exists;
+
 
 /**
  * Chat session against an OpenAI-compatible endpoint.
@@ -41,7 +43,7 @@ final class Chat extends BaseChat
 		?array $custom = null,
 	): static
 	{
-		$this->options = [...$this->options, ...array_filter(
+		$options = [...array_filter(
 			[
 				'max_tokens' => $maxOutputTokens,
 				'temperature' => $temperature,
@@ -54,9 +56,10 @@ final class Chat extends BaseChat
 			],
 			fn($value) => $value !== null,
 		), ...$custom ?? []];
-		if ($responseFormat !== null) {
+		if (array_key_exists('response_format', $options)) {
 			$this->responseSchema = null; // the raw format replaced the schema on the wire, so it must not judge the answer either
 		}
+		$this->options = [...$this->options, ...$options];
 		return $this;
 	}
 

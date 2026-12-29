@@ -35,7 +35,7 @@ final class Chat extends AIAccess\Chat\Chat
 
 	/**
 	 * Sets options specific to this OpenAI chat session. Options win over what the dedicated
-	 * setters build: $text overrides setResponseSchema(), $reasoning overrides setEffort().
+	 * setters build: a format in $text overrides setResponseSchema(), $reasoning overrides setEffort().
 	 * @param  ?int  $maxOutputTokens  An upper bound for tokens in the response (minimum 16).
 	 * @param  ?float  $temperature  Sampling temperature (0–2). Rejected by GPT-5.1 and later unless reasoning effort is none.
 	 * @param  ?float  $topP  Nucleus sampling parameter. Same restriction as temperature.
@@ -99,7 +99,7 @@ final class Chat extends AIAccess\Chat\Chat
 	{
 		$response = $this->client->callApi('responses', $this->buildPayload());
 		$this->checkResponse($response);
-		return new ChatResponse($response, schema: $this->responseSchema);
+		return new ChatResponse($response, schema: $this->getSentSchema());
 	}
 
 
@@ -119,7 +119,7 @@ final class Chat extends AIAccess\Chat\Chat
 		if (!$stopped) {
 			$this->checkResponse($response);
 		}
-		return new ChatResponse($response, cancelled: $stopped, schema: $this->responseSchema);
+		return new ChatResponse($response, cancelled: $stopped, schema: $this->getSentSchema());
 	}
 
 
@@ -187,15 +187,6 @@ final class Chat extends AIAccess\Chat\Chat
 			$payload['tool_choice'] = ['type' => 'function', 'name' => $this->toolChoice];
 		}
 
-		if ($this->responseSchema !== null) {
-			$payload['text']['format'] = [
-				'type' => 'json_schema',
-				'name' => 'response',
-				'schema' => AIAccess\Helpers::exportSchema($this->responseSchema),
-				'strict' => true,
-			];
-		}
-
 		if ($this->effort !== null) {
 			$payload['reasoning']['effort'] = match ($this->effort) {
 				Effort::None => 'none',
@@ -209,6 +200,15 @@ final class Chat extends AIAccess\Chat\Chat
 
 		$payload = [...$payload, ...$this->options];
 
+		if (($schema = $this->getSentSchema()) !== null) {
+			$payload['text']['format'] = [
+				'type' => 'json_schema',
+				'name' => 'response',
+				'schema' => AIAccess\Helpers::exportSchema($schema),
+				'strict' => true,
+			];
+		}
+
 		// without store the reasoning items exist nowhere server-side, so their encrypted copy
 		// must travel with the answer, or tool loops on reasoning models break with a 400
 		if (($payload['store'] ?? true) === false) {
@@ -219,6 +219,16 @@ final class Chat extends AIAccess\Chat\Chat
 		}
 
 		return $payload;
+	}
+
+
+	/**
+	 * The schema that goes out and judges the answer; a format given in the options replaces it.
+	 * @return mixed[]|Structure|null
+	 */
+	private function getSentSchema(): array|Structure|null
+	{
+		return isset($this->options['text']['format']) ? null : $this->responseSchema;
 	}
 
 

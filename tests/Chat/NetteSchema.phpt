@@ -284,3 +284,57 @@ test('a strict tool is checked against the strict rules when it is created', fun
 	Assert::null((new Tool('t'))->schema);
 	Assert::noError(fn() => new Tool('t', 'x', Expect::structure([]), strict: true));
 });
+
+
+test('a raw format of OpenAI replaces the schema whatever the order, on the wire and for the answer', function () {
+	$schema = Expect::structure(['x' => Expect::int()->required()]);
+	$raw = ['format' => ['type' => 'json_object'], 'verbosity' => 'low'];
+	$setters = [
+		fn($chat) => $chat->setResponseSchema($schema)->setOptions(text: $raw),
+		fn($chat) => $chat->setOptions(text: $raw)->setResponseSchema($schema),
+	];
+	foreach ($setters as $set) {
+		foreach ([null, fn() => null] as $onStream) {
+			$answer = ['status' => 'completed', 'output' => [
+				['type' => 'message', 'content' => [['type' => 'output_text', 'text' => '{"y":1}']]],
+			]];
+			$http = new FakeHttpClient;
+			$onStream
+				? $http->queueStream(['data: ' . json_encode(['type' => 'response.completed', 'response' => $answer]) . "\n\n"])
+				: $http->queue($answer);
+			$response = $set((new Provider\OpenAI\Client('k', $http))->createChat('m'))->sendMessage('x', onStream: $onStream);
+
+			Assert::same($raw, $http->lastPayload()['text']);
+			Assert::same(['y' => 1], $response->getJson());
+		}
+	}
+});
+
+
+test('other options of the text of OpenAI go out beside the schema', function () {
+	$http = (new FakeHttpClient)->queue(['output' => [
+		['type' => 'message', 'content' => [['type' => 'output_text', 'text' => '{"x":1}']]],
+	]]);
+	$response = (new Provider\OpenAI\Client('k', $http))->createChat('m')
+		->setResponseSchema(Expect::structure(['x' => Expect::int()->required()]))
+		->setOptions(text: ['verbosity' => 'low'])
+		->sendMessage('x');
+
+	Assert::same('low', $http->lastPayload()['text']['verbosity']);
+	Assert::same('json_schema', $http->lastPayload()['text']['format']['type']);
+	Assert::equal((object) ['x' => 1], $response->getJson());
+});
+
+
+test('a custom response_format of the generic client replaces the schema as well', function () {
+	foreach ([['type' => 'json_object'], null] as $format) {
+		$http = (new FakeHttpClient)->queue(['choices' => [['message' => ['content' => '{"y":1}'], 'finish_reason' => 'stop']]]);
+		$response = (new Provider\OpenAICompatible\Client('k', 'https://example.com/', $http))->createChat('m')
+			->setResponseSchema(Expect::structure(['x' => Expect::int()->required()]))
+			->setOptions(custom: ['response_format' => $format])
+			->sendMessage('x');
+
+		Assert::same($format, $http->lastPayload()['response_format']);
+		Assert::same(['y' => 1], $response->getJson());
+	}
+});

@@ -337,7 +337,9 @@ did** — the parts are internal until something non-text appears. Consequences:
   returns what a Nette schema yields, an `UnexpectedResponseException` when it does not
   fit. In the `chat/completions` dialect the schema and `setOptions(responseFormat:)`
   write the same option, so the later call wins on the wire and a raw format set later
-  drops the Nette schema for the answer too. `Tool` keeps it as `$schema` next to the
+  (in `custom:` as well) drops the Nette schema for the answer too. With OpenAI the option
+  wins whatever the order, but only a `format` in `setOptions(text:)` replaces the schema;
+  `getSentSchema()` decides it for the request and for the answer at once. `Tool` keeps it as `$schema` next to the
   exported `$parameters`, `executeTool()` validates the arguments with it
   (`Helpers::processArguments()`) instead of `checkArguments()`, and the handler
   receives the processed value. nette/schema is a `suggest`, not a requirement: the
