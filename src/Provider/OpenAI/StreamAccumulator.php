@@ -32,7 +32,6 @@ final class StreamAccumulator
 	/** @var array<int, array<int, string>> */
 	private array $partialTexts = [];
 
-	private bool $terminated = false;
 	private bool $sawText = false;
 
 
@@ -81,7 +80,6 @@ final class StreamAccumulator
 			case 'response.completed':
 			case 'response.incomplete':
 			case 'response.failed':
-				$this->terminated = true;
 				if (is_array($data['response'] ?? null)) {
 					$this->response = $data['response'];
 				}
@@ -98,12 +96,12 @@ final class StreamAccumulator
 
 
 	/**
-	 * Whether a terminal event arrived. Without one, a stream that simply went quiet must
-	 * not be mistaken for a successfully completed answer.
+	 * Whether a terminal event brought the response. Without it, a stream that simply went quiet
+	 * must not be mistaken for a successfully completed answer.
 	 */
 	public function isTerminated(): bool
 	{
-		return $this->terminated;
+		return (bool) $this->response;
 	}
 
 

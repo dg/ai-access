@@ -287,3 +287,60 @@ test('Chat handles conversation with alternating roles', function () {
 	Assert::same('user', $secondPayload['input'][2]['role']);
 	Assert::same($userMessages[1], $secondPayload['input'][2]['content']);
 });
+
+
+test('a JSON of somebody else is not an answer', function () {
+	$http = (new Tests\Support\FakeHttpClient)
+		->queue(['unrelated' => true])
+		->queue([])
+		->queueStream(['data: ' . json_encode(['type' => 'response.completed', 'response' => ['unrelated' => true]]) . "\n\n"]);
+	$chat = (new Client('key', $http))->createChat('m');
+	foreach ([null, null, fn() => null] as $onStream) {
+		Assert::exception(
+			fn() => $chat->sendMessage('Hi', onStream: $onStream),
+			AIAccess\UnexpectedResponseException::class,
+			'The response carries neither a status nor an output.',
+		);
+		Assert::same([], $chat->getMessages());
+	}
+});
+
+
+test('an error of somebody else is reported in its own words', function () {
+	$http = (new Tests\Support\FakeHttpClient)
+		->queue(['error' => ['message' => 'Upstream is down', 'code' => 502]])
+		->queue(['error' => 'Upstream is down']);
+	$chat = (new Client('key', $http))->createChat('m');
+
+	Assert::exception(fn() => $chat->sendMessage('Hi'), AIAccess\ApiException::class, 'Upstream is down', 502);
+	Assert::exception(fn() => $chat->sendMessage('Hi'), AIAccess\ApiException::class, 'Upstream is down', 0);
+});
+
+
+test('a terminal event without a response does not end the stream well', function () {
+	$delta = ['type' => 'response.output_text.delta', 'output_index' => 0, 'content_index' => 0, 'delta' => 'half an ans'];
+	foreach ([[], ['response' => null], ['response' => []]] as $body) {
+		$http = (new Tests\Support\FakeHttpClient)->queueStream([
+			'data: ' . json_encode($delta) . "\n\n",
+			'data: ' . json_encode(['type' => 'response.completed'] + $body) . "\n\n",
+		]);
+		Assert::exception(
+			fn() => (new Client('key', $http))->createChat('m')->sendMessage('Hi', onStream: fn() => null),
+			AIAccess\CommunicationException::class,
+			'The stream ended without a terminal event%a%',
+		);
+	}
+});
+
+
+test('an answer without a text, or with a status alone, is an answer', function () {
+	$http = (new Tests\Support\FakeHttpClient)
+		->queue(['status' => 'completed', 'output' => []])
+		->queue(['output' => []])
+		->queue(['status' => 'incomplete', 'incomplete_details' => ['reason' => 'max_output_tokens']]);
+	$chat = (new Client('key', $http))->createChat('m');
+
+	Assert::same('', $chat->sendMessage('Hi')->getText());
+	Assert::same('', $chat->sendMessage('Hi')->getText());
+	Assert::same(AIAccess\Chat\FinishReason::TokenLimit, $chat->sendMessage('Hi')->getFinishReason());
+});

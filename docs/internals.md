@@ -118,7 +118,9 @@ Facts that surprise:
   an empty answer. Transport and JSON-decoding failures → `CommunicationException`.
   Both under `ServiceException`; `LogicException` is client misuse. **OpenAI can fail
   inside HTTP 200**: `status: failed` carries a top-level `error`, which
-  `Chat::generateResponse()` turns into an `ApiException`.
+  `Chat::generateResponse()` turns into an `ApiException`. A JSON with neither a `status`
+  nor an `output` is refused there too; `ChatResponse` itself stays tolerant, since it also
+  reads batch results and reports a missing status as a completed answer.
 - **`trigger_error()` is gone from the library.** Per-item batch failures ride on the
   `Batch\Result` that carries them, and embedding count
   mismatches raise `UnexpectedResponseException`. The single remaining warning is

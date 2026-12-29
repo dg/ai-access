@@ -98,7 +98,7 @@ final class Chat extends AIAccess\Chat\Chat
 	protected function generateResponse(): ChatResponse
 	{
 		$response = $this->client->callApi('responses', $this->buildPayload());
-		$this->checkFailure($response);
+		$this->checkResponse($response);
 		return new ChatResponse($response, schema: $this->responseSchema);
 	}
 
@@ -116,7 +116,9 @@ final class Chat extends AIAccess\Chat\Chat
 			throw new AIAccess\CommunicationException('The stream ended without a terminal event; the answer may be incomplete.');
 		}
 		$response = $accumulator->getResponse();
-		$this->checkFailure($response);
+		if (!$stopped) {
+			$this->checkResponse($response);
+		}
 		return new ChatResponse($response, cancelled: $stopped, schema: $this->responseSchema);
 	}
 
@@ -126,9 +128,14 @@ final class Chat extends AIAccess\Chat\Chat
 	 * event then carries the error instead of an answer.
 	 * @param  mixed[]  $response
 	 */
-	private function checkFailure(array $response): void
+	private function checkResponse(array $response): void
 	{
-		if (($response['status'] ?? null) === 'failed') {
+		if (!isset($response['status']) && !isset($response['output'])) {
+			// something else than the API has answered, a proxy for example
+			AIAccess\Helpers::checkError($response);
+			throw new AIAccess\UnexpectedResponseException('The response carries neither a status nor an output.');
+
+		} elseif (($response['status'] ?? null) === 'failed') {
 			$error = $response['error'] ?? [];
 			throw new AIAccess\ApiException(($error['message'] ?? 'Response generation failed')
 				. (isset($error['code']) ? " ({$error['code']})" : ''));

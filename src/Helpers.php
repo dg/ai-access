@@ -65,6 +65,23 @@ final class Helpers
 
 
 	/**
+	 * Throws the error a provider reports inside HTTP 200, where the status says nothing.
+	 * @param  mixed[]  $data
+	 * @throws ApiException
+	 */
+	public static function checkError(array $data): void
+	{
+		if ($error = $data['error'] ?? null) {
+			$message = $error['message'] ?? $error;
+			throw new ApiException(
+				is_string($message) ? $message : 'The provider reported an error.',
+				is_int($error['code'] ?? null) ? $error['code'] : 0,
+			);
+		}
+	}
+
+
+	/**
 	 * Turns a Nette schema into the JSON Schema sent to the provider; an array is already one.
 	 * @param  mixed[]|Structure  $schema
 	 * @return mixed[]
